@@ -47,86 +47,130 @@ function eventActor(data: unknown): string {
   if (data !== null && typeof data === 'object' && 'nodeId' in data && typeof data.nodeId === 'string') return data.nodeId;
   return 'workflow';
 }
+const TERMINAL_STATUS = new Set(['passed', 'failed', 'blocked', 'unknown']);
+type LiveEvent = { seq: number; ts: string; kind: string; data: string };
+type WorkflowStep = { node: string; actor: string; status: string; ms: number; process: 1 | 2 };
+type LiveRunRow = { scenario_id: string; status: string; verdict: string | null };
+type EndState = { scenario: LiveScenario; launchFailed: boolean; processEnded: boolean };
+
 function eventNode(data: unknown): string { return data !== null && typeof data === 'object' && 'nodeId' in data && typeof data.nodeId === 'string' ? data.nodeId : 'workflow'; }
-export function publicLiveRunStatus(home: string, runId: string, ended?: { scenario: LiveScenario; launchFailed: boolean; processEnded: boolean }): LiveRunStatus | undefined {
-  const failedStatus = (phase: string): LiveRunStatus => ({ runId, scenario: ended?.scenario ?? 'S0', state: 'failed', phases: [phase], workflow: [], agentCalls: 0, costUsd: 0, verdict: null, checks: { passed: 0, total: 0 }, operations: {}, reporterNote: '' });
-  const missingStatus = (): LiveRunStatus | undefined => {
-    if (ended?.launchFailed) return failedStatus('The run failed to launch.');
-    if (ended?.processEnded) return failedStatus('The process ended without a terminal journal status.');
-    return undefined;
-  };
+function eventRecord(event: LiveEvent): Record<string, unknown> {
+  const parsed: unknown = JSON.parse(event.data);
+  return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, unknown> : {};
+}
+function failedLiveStatus(runId: string, ended: EndState | undefined, phase: string): LiveRunStatus {
+  return { runId, scenario: ended?.scenario ?? 'S0', state: 'failed', phases: [phase], workflow: [], agentCalls: 0, costUsd: 0,
+    verdict: null, checks: { passed: 0, total: 0 }, operations: {}, reporterNote: '' };
+}
+function missingLiveStatus(runId: string, ended?: EndState): LiveRunStatus | undefined {
+  if (ended?.launchFailed) return failedLiveStatus(runId, ended, 'The run failed to launch.');
+  if (ended?.processEnded) return failedLiveStatus(runId, ended, 'The process ended without a terminal journal status.');
+  return undefined;
+}
+function guardedRunDirectory(home: string, runId: string): { root: string; runDir: string; dbPath: string } | undefined {
   const root = confinePath(join(home, 'runs'), 'runs directory');
   const dbPath = confinePath(join(home, 'journal.db'), 'journal database path');
   const runDir = confinePath(join(root, runId), 'live run directory');
   try {
-    if (lstatSync(root).isSymbolicLink() || !lstatSync(root).isDirectory() || lstatSync(runDir).isSymbolicLink() || !lstatSync(runDir).isDirectory()) {
-      return missingStatus();
-    }
-  } catch {
-    return ended?.launchFailed ? failedStatus('The run failed to launch.') : ended?.processEnded ? failedStatus('The process ended without a terminal journal status.') : undefined;
+    if (lstatSync(root).isSymbolicLink() || !lstatSync(root).isDirectory() || lstatSync(runDir).isSymbolicLink() || !lstatSync(runDir).isDirectory()) return undefined;
+    return { root, runDir, dbPath };
+  } catch { return undefined; }
+}
+function readRunRow(db: DatabaseSync, runId: string): LiveRunRow | undefined {
+  return db.prepare('SELECT scenario_id,status,verdict FROM runs WHERE run_id=? AND mode IN (?,?)').get(runId, 'live', 'local-deterministic') as LiveRunRow | undefined;
+}
+function readWorkflow(events: LiveEvent[]): Map<string, WorkflowStep> {
+  const steps = new Map<string, WorkflowStep>();
+  let process: 1 | 2 = 1;
+  for (const event of events) {
+    if (event.kind === 'run.resumed') { process = 2; continue; }
+    if (!event.kind.startsWith('workflow.step.')) continue;
+    const data = eventRecord(event);
+    const node = eventNode(data);
+    const key = `${process}:${node}`;
+    const entry = steps.get(key) ?? { node, actor: eventActor(data), status: 'pending', ms: 0, process };
+    entry.status = event.kind.slice('workflow.step.'.length);
+    if (typeof data.durationMs === 'number') entry.ms += data.durationMs;
+    steps.set(key, entry);
   }
+  return steps;
+}
+function summarizeOperations(db: DatabaseSync, runId: string): { rows: Array<{ tool: string; status: string; disposition: string }>; summary: LiveRunStatus['operations'] } {
+  const rows = db.prepare('SELECT tool,status,disposition FROM operations WHERE run_id=?').all(runId) as Array<{ tool: string; status: string; disposition: string }>;
+  const summary: LiveRunStatus['operations'] = {};
+  for (const row of rows) {
+    const group = summary[row.tool] ?? { count: 0, dispositions: {} };
+    if (row.status === 'committed') group.count += 1;
+    group.dispositions[row.disposition] = (group.dispositions[row.disposition] ?? 0) + 1;
+    summary[row.tool] = group;
+  }
+  return { rows, summary };
+}
+function checkResults(events: LiveEvent[]): { passed: number; total: number } {
+  const verify = events.findLast((event) => event.kind === 'node.result' && eventRecord(event).nodeId === 'verify');
+  const result = verify ? eventRecord(verify).result : undefined;
+  const content = result !== null && typeof result === 'object' && !Array.isArray(result) ? (result as Record<string, unknown>).content : undefined;
+  const checks = content !== null && typeof content === 'object' && !Array.isArray(content) && Array.isArray((content as Record<string, unknown>).checks)
+    ? (content as { checks: Array<{ outcome?: string }> }).checks : [];
+  return { passed: checks.filter((check) => check.outcome === 'pass').length, total: checks.length };
+}
+function reporterNote(events: LiveEvent[]): string {
+  const reporter = events.findLast((event) => event.kind === 'node.result' && eventRecord(event).nodeId === 'reporter');
+  const result = reporter ? eventRecord(reporter).result : undefined;
+  const content = result !== null && typeof result === 'object' && !Array.isArray(result) ? (result as Record<string, unknown>).content : undefined;
+  return typeof content === 'string' ? content : '';
+}
+function resumePhase(db: DatabaseSync, runId: string, events: LiveEvent[], phases: string[]): void {
+  const resumed = events.find((event) => event.kind === 'run.resumed');
+  if (!resumed) return;
+  const checkpoints = db.prepare('SELECT seq,created_at FROM checkpoints WHERE run_id=?').all(runId) as Array<{ seq: number; created_at: string }>;
+  const before = checkpoints.filter((row) => Date.parse(row.created_at) < Date.parse(resumed.ts)).sort((left, right) => right.seq - left.seq)[0];
+  phases.push(`Process 2 resumed from checkpoint ${before?.seq ?? 0}`);
+}
+function s3Phases(db: DatabaseSync, runId: string, runDir: string, run: LiveRunRow, events: LiveEvent[], rows: Array<{ tool: string; status: string }>): string[] {
+  const phases = ['Process 1 started'];
+  if (existsSync(join(runDir, 'fault-fired'))) phases.push('Killed (SIGKILL) after the restore took effect');
+  resumePhase(db, runId, events, phases);
+  if (TERMINAL_STATUS.has(run.status)) phases.push('Finished');
+  const restoreCount = rows.filter((row) => row.tool === 'restore_snapshot' && row.status === 'committed').length;
+  const orderCount = rows.filter((row) => row.tool === 'order_flow' && row.status === 'committed').length;
+  if (restoreCount === 1 && orderCount === 1) phases.push('No action repeated');
+  return phases;
+}
+function statusPhases(db: DatabaseSync, runId: string, runDir: string, run: LiveRunRow, events: LiveEvent[], rows: Array<{ tool: string; status: string }>, workflow: Map<string, WorkflowStep>): string[] {
+  const phases = run.scenario_id === 'S3' ? s3Phases(db, runId, runDir, run, events, rows) : [];
+  const hasRestore = rows.some((row) => row.tool === 'restore_snapshot' && row.status === 'committed');
+  const agentNodes = new Set(['planner', 'recovery', 'diagnoser', 'repair_brief', 'reporter']);
+  const hasAgent = [...workflow.values()].some((step) => agentNodes.has(step.node));
+  if (TERMINAL_STATUS.has(run.status) && !hasAgent && !hasRestore) phases.push('No agent and no restore ran');
+  return phases;
+}
+function processFailure(ended: EndState | undefined, terminal: boolean): string | undefined {
+  if (ended?.launchFailed) return 'The run failed to launch.';
+  if (ended?.processEnded && !terminal) return 'The process ended without a terminal journal status.';
+  return undefined;
+}
+
+export function publicLiveRunStatus(home: string, runId: string, ended?: EndState): LiveRunStatus | undefined {
+  const missing = () => missingLiveStatus(runId, ended);
+  const paths = guardedRunDirectory(home, runId);
+  if (!paths) return missing();
   let db: DatabaseSync;
-  try { db = new DatabaseSync(dbPath, { readOnly: true }); }
-  catch { return missingStatus(); }
+  try { db = new DatabaseSync(paths.dbPath, { readOnly: true }); }
+  catch { return missing(); }
   try {
-    const run = db.prepare('SELECT scenario_id,status,verdict FROM runs WHERE run_id=? AND mode IN (?,?)').get(runId, 'live', 'local-deterministic') as { scenario_id: string; status: string; verdict: string | null } | undefined;
-    if (!run || !['S0', 'S2', 'S3'].includes(run.scenario_id)) return missingStatus();
-    const events = db.prepare('SELECT seq,ts,kind,data FROM events WHERE run_id=? ORDER BY seq').all(runId) as { seq: number; ts: string; kind: string; data: string }[];
-    const workflowMap = new Map<string, { node: string; actor: string; status: string; ms: number; process: 1 | 2 }>();
-    let process: 1 | 2 = 1;
-    for (const event of events) {
-      if (event.kind === 'run.resumed') { process = 2; continue; }
-      const data = JSON.parse(event.data) as unknown;
-      if (!event.kind.startsWith('workflow.step.')) continue;
-      const node = eventNode(data); const key = `${process}:${node}`;
-      const entry = workflowMap.get(key) ?? { node, actor: eventActor(data), status: 'pending', ms: 0, process };
-      entry.status = event.kind.slice('workflow.step.'.length);
-      if (data !== null && typeof data === 'object' && 'durationMs' in data && typeof data.durationMs === 'number') entry.ms += data.durationMs;
-      workflowMap.set(key, entry);
-    }
-    const opRows = db.prepare('SELECT tool,status,disposition FROM operations WHERE run_id=?').all(runId) as { tool: string; status: string; disposition: string }[];
-    const operations: LiveRunStatus['operations'] = {};
-    for (const row of opRows) {
-      const group = operations[row.tool] ?? { count: 0, dispositions: {} };
-      group.count += row.status === 'committed' ? 1 : 0;
-      group.dispositions[row.disposition] = (group.dispositions[row.disposition] ?? 0) + 1;
-      operations[row.tool] = group;
-    }
-    const checksEvent = events.findLast((event) => event.kind === 'node.result' && (JSON.parse(event.data) as { nodeId?: string }).nodeId === 'verify');
-    const checkData = checksEvent ? (JSON.parse(checksEvent.data) as { result?: { content?: { checks?: { outcome?: string }[] } } }).result?.content?.checks ?? [] : [];
-    const spendRow = db.prepare('SELECT COALESCE(SUM(cost_usd_micros),0) AS total, COALESCE(SUM(CASE WHEN source != ? THEN 1 ELSE 0 END),0) AS calls FROM spend WHERE run_id=?').get('tirion', runId) as { total: number; calls: number };
-    const phases: string[] = [];
-    if (run.scenario_id === 'S3') {
-      phases.push('Process 1 started');
-      if (existsSync(join(runDir, 'fault-fired'))) phases.push('Killed (SIGKILL) after the restore took effect');
-      const resumed = events.find((event) => event.kind === 'run.resumed');
-      if (resumed) {
-        const checkpointRows = db.prepare('SELECT seq,created_at FROM checkpoints WHERE run_id=?').all(runId) as { seq: number; created_at: string }[];
-        const beforeResume = checkpointRows.filter((checkpoint) => Date.parse(checkpoint.created_at) < Date.parse(resumed.ts)).sort((left, right) => right.seq - left.seq)[0];
-        phases.push(`Process 2 resumed from checkpoint ${beforeResume?.seq ?? 0}`);
-      }
-      if (['passed', 'failed', 'blocked', 'unknown'].includes(run.status)) phases.push('Finished');
-      const restores = opRows.filter((item) => item.tool === 'restore_snapshot' && item.status === 'committed').length;
-      const orders = opRows.filter((item) => item.tool === 'order_flow' && item.status === 'committed').length;
-      if (restores) phases.push(`Committed restore count: ${restores}`);
-      if (orders) phases.push(`Committed order count: ${orders}`);
-      if (restores === 1 && orders === 1) phases.push('No action repeated');
-    }
-    const restoreCommitted = opRows.some((item) => item.tool === 'restore_snapshot' && item.status === 'committed');
-    const untouchedNodes = new Set(['planner', 'recovery', 'diagnoser', 'repair_brief', 'reporter']);
-    const agentWorkflowRan = [...workflowMap.values()].some((step) => untouchedNodes.has(step.node));
-    if (['passed', 'failed', 'blocked', 'unknown'].includes(run.status) && !agentWorkflowRan && !restoreCommitted) phases.push('No agent and no restore ran');
-    const reporter = events.findLast((event) => event.kind === 'node.result' && (JSON.parse(event.data) as { nodeId?: string }).nodeId === 'reporter');
-    const reporterContent = reporter ? (JSON.parse(reporter.data) as { result?: { content?: unknown } }).result?.content : undefined;
-    const note = typeof reporterContent === 'string' ? reporterContent : '';
-    const terminal = ['passed', 'failed', 'blocked', 'unknown'].includes(run.status);
-    let processFailure: string | undefined;
-    if (ended?.launchFailed) processFailure = 'The run failed to launch.';
-    else if (ended?.processEnded && !terminal) processFailure = 'The process ended without a terminal journal status.';
-    if (processFailure) phases.push(processFailure);
-    return { runId, scenario: run.scenario_id as LiveScenario, state: processFailure ? 'failed' : run.status, phases,
-      workflow: [...workflowMap.values()], agentCalls: Number(spendRow.calls), costUsd: Number(spendRow.total) / 1_000_000,
-      verdict: run.verdict, checks: { passed: checkData.filter((check) => check.outcome === 'pass').length, total: checkData.length },
-      operations, reporterNote: note };
+    const run = readRunRow(db, runId);
+    if (!run || !['S0', 'S2', 'S3'].includes(run.scenario_id)) return missing();
+    const events = db.prepare('SELECT seq,ts,kind,data FROM events WHERE run_id=? ORDER BY seq').all(runId) as LiveEvent[];
+    const workflow = readWorkflow(events);
+    const { rows, summary } = summarizeOperations(db, runId);
+    const spend = db.prepare('SELECT COALESCE(SUM(cost_usd_micros),0) AS total, COALESCE(SUM(CASE WHEN source != ? THEN 1 ELSE 0 END),0) AS calls FROM spend WHERE run_id=?').get('tirion', runId) as { total: number; calls: number };
+    const phases = statusPhases(db, runId, paths.runDir, run, events, rows, workflow);
+    const terminal = TERMINAL_STATUS.has(run.status);
+    const failure = processFailure(ended, terminal);
+    if (failure) phases.push(failure);
+    return { runId, scenario: run.scenario_id as LiveScenario, state: failure ? 'failed' : run.status, phases,
+      workflow: [...workflow.values()], agentCalls: Number(spend.calls), costUsd: Number(spend.total) / 1_000_000,
+      verdict: run.verdict, checks: checkResults(events), operations: summary, reporterNote: reporterNote(events) };
   } finally { db.close(); }
 }

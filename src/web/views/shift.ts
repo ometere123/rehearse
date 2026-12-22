@@ -1,6 +1,6 @@
 import { lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { esc, json, page, table } from './shared.ts';
+import { definitionList, esc, page, table } from './shared.ts';
 
 type RecordValue = Record<string, unknown>;
 
@@ -51,8 +51,8 @@ export function shiftView(directory: string, id: string): string | undefined {
     ${esc(summary.duplicateCommittedEffects ?? 'unknown')} · interventions:
     ${esc(summary.humanInterventions ?? 'unknown')}</p>${audit ? `<p>Independent audit: ${esc(record(audit.totals)?.duplicates ?? 'unknown')} repeated effects across ${esc(record(audit.totals)?.ordersAdded ?? 'unknown')} orders and ${esc(record(audit.totals)?.committedRestoreSnapshots ?? 'unknown')} restores.</p>${record(audit.totals)?.duplicates !== summary.duplicateCommittedEffects ? '<p>The supervisor&#39;s counter overstates reconciled orders; the audit reads the ledgers and databases.</p>' : ''}` : '<p>The supervisor&#39;s counter is unaudited.</p>'}</section>
     <section><h2>Cycles</h2>${table(['Cycle', 'Scenario', 'Run', 'Status', 'Checks', 'Duplicates'], rows)}</section>
-    ${audit ? `<section><h2>Independent audit totals</h2><pre>${esc(json(audit.totals ?? audit))}</pre></section>` : ''}
+    ${audit ? `<section><h2>Independent audit totals</h2>${definitionList(record(audit.totals) ?? audit)}</section>` : ''}
     ${notes !== undefined ? `<section><h2>Supervisor notes</h2><pre>${esc(notes)}</pre></section>` : ''}
-    <details><summary>Recorded shift summary</summary><pre>${esc(json(summary))}</pre></details>`;
+    <section><h2>Recorded shift summary</h2>${definitionList(summary)}</section>`;
   return page(`Shift report · ${id}`, 'RECORDED REPLAY · synthetic', content, false, `/reports/shift/${id}`);
 }

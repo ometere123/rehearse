@@ -9,7 +9,7 @@ import { shiftView } from './views/shift.ts';
 import { evidenceView } from './views/evidence.ts';
 import { reportView } from './views/report.ts';
 import { judgeView, type JudgeBundle } from './views/judge.ts';
-import { docsView } from './views/docs.ts';
+import { DOCS_CSS, DOCS_JS, docsView } from './views/docs.ts';
 import { LIVE_JS } from './live-client.ts';
 import { executePublicLiveRun, publicLiveRunStatus, type LiveScenario } from './live.ts';
 import { killShiftChildren } from '../shift/shift.ts';
@@ -475,6 +475,13 @@ function safeRunList(home: string): RunRecord[] {
 function statusForRun(status: string): string {
   return TERMINAL.has(status) ? status : 'running';
 }
+function liveUnavailableReason(storeReady: boolean, switchedOn: boolean, capReason: string | undefined, busy: boolean, missingSwitchPeriod: boolean, empty: string | null): string | null {
+  if (!storeReady) return 'Live quota store is unavailable.';
+  if (!switchedOn) return missingSwitchPeriod ? 'Live runs are not switched on yet' : 'Live runs are not switched on yet.';
+  if (capReason) return capReason;
+  if (busy) return 'A live run is already in progress. Try again in a minute.';
+  return empty;
+}
 function candidateHeadline(scenario: string, report: ReportDocument | undefined, qualityFile: Record<string, unknown> | undefined, events: EventRecord[]): string | undefined {
   if (scenario !== 'S1' || !report?.candidateState.includes('candidate')) return undefined;
   const qualityEvent = events.findLast((event) => event.kind === 'node.result' && (event.data as { nodeId?: unknown }).nodeId === 'quality');
@@ -746,7 +753,8 @@ export async function startWebServer(options: WebOptions = {}): Promise<WebServe
       response.end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path d="M7 8a12 12 0 1 1-1 14" fill="none" stroke="#245f9e" stroke-width="3"/><path d="M4 7h7v7M16 8v8l6 4" fill="none" stroke="#245f9e" stroke-width="2"/></svg>');
       return;
     }
-    if (pathname === '/style.css' && isReadRequest(request)) { response.writeHead(200, { 'content-type': 'text/css; charset=utf-8' }); response.end(REDESIGNED_CSS || CSS); return; }
+    if (pathname === '/style.css' && isReadRequest(request)) { response.writeHead(200, { 'content-type': 'text/css; charset=utf-8' }); response.end(`${REDESIGNED_CSS || CSS}${DOCS_CSS}`); return; }
+    if (pathname === '/docs.js' && isReadRequest(request)) { response.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' }); response.end(DOCS_JS); return; }
     if (pathname === '/app.js' && isReadRequest(request)) { response.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' }); response.end(REDESIGNED_JS || JS); return; }
     if (pathname === '/timeline.js' && isReadRequest(request)) { response.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' }); response.end(REDESIGNED_TIMELINE_JS || TIMELINE_JS); return; }
     if (pathname === '/preview.js' && isReadRequest(request)) { response.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' }); response.end(REDESIGNED_PREVIEW_JS || PREVIEW_JS); return; }
@@ -766,10 +774,16 @@ export async function startWebServer(options: WebOptions = {}): Promise<WebServe
       let capReason: string | undefined;
       if (quota) { try { capReason = quotaCapReason(await quota.status()); } catch { storeReady = false; } }
       const available = switchedOn && storeReady && !capReason && !liveBusy;
-      const reason = !storeReady ? 'Live quota store is unavailable.' : !switchedOn ? 'Live runs are not switched on yet.' : capReason ?? (liveBusy ? 'A live run is already in progress. Try again in a minute.' : '');
+      const reason = liveUnavailableReason(storeReady, switchedOn, capReason, liveBusy, false, '') ?? '';
       html(response, 200, judgePage(evidence, available, reason, publicMode)); return;
     }
-    if (pathname === '/docs') { html(response, 200, docsView()); return; }
+    const docsMatch = /^\/docs(?:\/([a-z]+))?$/.exec(pathname);
+    if (docsMatch) {
+      const selected = docsMatch[1] ?? 'overview';
+      const content = docsView(selected);
+      html(response, content ? 200 : 404, content ?? htmlError(404, 'Not found', 'The requested documentation page does not exist.', pathname));
+      return;
+    }
     if (pathname === '/reports/shift' || pathname.startsWith('/reports/shift/')) {
       const id = pathname.split('/')[3];
       if (!id || !validRunId(id)) { html(response, 400, htmlError(400, 'Invalid report id', 'Run ids must match the documented format.')); return; }
@@ -934,7 +948,7 @@ export async function startWebServer(options: WebOptions = {}): Promise<WebServe
       const capReason = storeReady ? quotaCapReason(usage) : undefined;
       const switchedOn = options.localLiveTestMode === true || Boolean(environment.OPENAI_API_KEY);
       const available = storeReady && switchedOn && !capReason && !liveBusy;
-      const reason = !storeReady ? 'Live quota store is unavailable.' : !switchedOn ? 'Live runs are not switched on yet' : capReason ?? (liveBusy ? 'A live run is already in progress. Try again in a minute.' : null);
+      const reason = liveUnavailableReason(storeReady, switchedOn, capReason, liveBusy, true, null);
       sendJson(response, 200, { available, reason, runsUsedToday: usage.runsToday, runsLimitToday: usage.dailyRunLimit,
         spendTodayUsd: usage.spendTodayUsd, spendDailyCapUsd: usage.dailySpendUsd, spendLifetimeUsd: usage.lifetimeUsedUsd,
         spendLifetimeCapUsd: usage.lifetimeSpendCapUsd, busy: liveBusy });

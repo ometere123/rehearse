@@ -221,11 +221,13 @@ document.addEventListener('DOMContentLoaded', () => {
         await showSandboxResult(data.runId);
       }
       else if (resultStatus) {
-        const groups = ['Manifest and receipt identity', 'Artifact paths, sizes and hashes', 'Spec and canonical data',
-          'Timeline and checkpoints', 'Effects and verdict consistency'];
-        const detail = data.ok ? 'covered by successful verification' : 'not independently determined';
-        resultStatus.textContent = (data.ok ? 'Verification passed. ' : 'Verification rejected. ') + JSON.stringify(data) +
-          '\\n' + groups.map(group => group + ': ' + detail).join('\\n');
+        const problems = Array.isArray(data.problems) ? data.problems : [];
+        const sentence = document.createElement('p');
+        sentence.textContent = data.ok ? 'Evidence is valid.' : 'Evidence verification failed: ' + problems.slice(0, 3).join('; ');
+        const list = document.createElement('ul');
+        const items = data.ok ? ['Manifest and receipt identity', 'Artifact paths and hashes', 'Recorded checks and report'] : problems.slice(0, 5);
+        for (const item of items) { const entry = document.createElement('li'); entry.textContent = item; list.append(entry); }
+        resultStatus.replaceChildren(sentence, list);
       }
     } catch (error) { if (resultStatus) resultStatus.textContent = error.message; } finally { button.disabled = false; }
   }));
@@ -244,8 +246,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const data = await response.json();
       for (const event of data.events) {
         after = event.seq;
-        const item = document.createElement('li');
-        item.textContent = event.kind + ' · ' + (event.data.actor || event.data.nodeId || 'workflow') + ' · ' + event.ts;
+        const item = document.createElement('tr');
+        const values = [event.ts, event.kind, event.data.nodeId || '—', event.data.actor || 'workflow'];
+        for (const value of values) { const cell = document.createElement('td'); cell.textContent = value; item.append(cell); }
         list.append(item);
       }
       list.dataset.after = String(after);
@@ -268,7 +271,23 @@ document.addEventListener('DOMContentLoaded', () => {
         body:JSON.stringify({ scenario:values.get('scenario'), seed:Number(values.get('seed')),
           rtoMs:Number(values.get('rtoMs')), rpoSeconds:Number(values.get('rpoSeconds')) }) });
       const data = await response.json();
-      preview.textContent = response.ok ? JSON.stringify(data, null, 2) : 'Preview unavailable: ' + data.error;
+      if (!response.ok) { preview.textContent = 'Preview unavailable: ' + data.error; return; }
+      const list = document.createElement('dl');
+      const add = (parent, key, value) => {
+        const term = document.createElement('dt'); term.textContent = key; parent.append(term);
+        if (value && typeof value === 'object' && !Array.isArray(value)) {
+          const nested = document.createElement('dd'); const children = document.createElement('dl');
+          for (const [name, child] of Object.entries(value)) add(children, name, child);
+          nested.append(children); parent.append(nested); return;
+        }
+        const detail = document.createElement('dd');
+        if (typeof value === 'string' && /(hash|digest)/i.test(key) && value.length > 32) {
+          detail.title = value; detail.textContent = value.slice(0, 15) + '…' + value.slice(-12);
+        } else detail.textContent = Array.isArray(value) ? value.join(', ') : String(value);
+        parent.append(detail);
+      };
+      for (const [key, value] of Object.entries(data)) add(list, key, value);
+      preview.replaceChildren(list);
     } catch { preview.textContent = 'Preview unavailable; server validation failed.'; }
   }
   form.addEventListener('input', () => { window.clearTimeout(timer); timer = window.setTimeout(() => void update(), 250); });

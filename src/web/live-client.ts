@@ -10,30 +10,28 @@ export const LIVE_JS = `document.addEventListener('DOMContentLoaded',()=>{
     if(reason){reason.textContent=data.reason||(data.busy||busy?'A live run is already in progress. Try again in a minute.':'');reason.hidden=!reason.textContent}
   }catch{for(const button of buttons)button.disabled=true;if(reason){reason.textContent='Live availability could not be confirmed.';reason.hidden=false}}}
   function addItem(parent,text){const item=document.createElement('li');item.textContent=text;parent.append(item)}
+  function stepLabel(step){const node=step.node.replace(/[._-]+/g,' ');return node.charAt(0).toUpperCase()+node.slice(1)+' · '+(step.status==='finished'?'completed':step.status)+' · '+(Number(step.ms)/1000).toFixed(1)+' s'}
   function renderSteps(data){
     if(!progress)return;progress.replaceChildren();
     for(const phase of data.phases||[])addItem(progress,phase);
     if(data.scenario==='S3'){
       for(const process of [1,2]){const group=document.createElement('li');const heading=document.createElement('strong');heading.textContent=process===1?'Process 1 (killed)':'Process 2 (resumed)';group.append(heading);
-        const steps=document.createElement('ul');for(const step of data.workflow||[]){if(step.process===process)addItem(steps,step.node+' · '+step.actor+' · '+step.status+' · '+step.ms+' ms')}
+        const steps=document.createElement('ul');for(const step of data.workflow||[]){if(step.process===process)addItem(steps,stepLabel(step))}
         group.append(steps);progress.append(group)}
       const operations=data.operations||{};
       addItem(progress,'Committed restore count: '+Number(operations.restore_snapshot?.count||0));
       addItem(progress,'Committed order count: '+Number(operations.order_flow?.count||0));
       return;
     }
-    for(const step of data.workflow||[])addItem(progress,step.node+' · '+step.actor+' · '+step.status+' · '+step.ms+' ms');
+    for(const step of data.workflow||[])addItem(progress,stepLabel(step));
   }
   function renderSummary(id,data){
     if(!result)return;const summary=document.createElement('section');summary.setAttribute('aria-label','Live run summary');
     const heading=document.createElement('strong');heading.textContent='Run summary';summary.append(heading);
-    const checks=data.checks||{};const values=[
-      'Verdict: '+(data.verdict||data.state),
-      'Checks passed: '+Number(checks.passed||0)+'/'+Number(checks.total||0),
-      'Agent calls: '+Number(data.agentCalls||0),
-      'Cost: $'+Number(data.costUsd||0).toFixed(6),
-      'Reporter note: '+(data.reporterNote||'')
-    ];for(const value of values){const line=document.createElement('p');line.textContent=value;summary.append(line)}
+    const checks=data.checks||{};const resultText='Result: '+data.state+(data.scenario==='S2'&&data.state==='blocked'?' (backup refused)':'');
+    const values=[resultText,'Checks passed: '+Number(checks.passed||0)+'/'+Number(checks.total||0),'Agent calls: '+Number(data.agentCalls||0),'Cost: $'+Number(data.costUsd||0).toFixed(6)];
+    if(data.reporterNote)values.push('Reporter note: '+data.reporterNote);
+    for(const value of values){const line=document.createElement('p');line.textContent=value;summary.append(line)}
     const link=document.createElement('a');link.href='/runs/'+encodeURIComponent(id);link.textContent='Open run '+id;summary.append(link);result.replaceChildren(summary);
   }
   async function poll(id){const started=Date.now();let received=false;

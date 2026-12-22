@@ -9,6 +9,28 @@ export function esc(value: unknown): string {
 
 export function json(value: unknown): string { return JSON.stringify(value, null, 2); }
 
+export function valueMarkup(value: unknown, key = ''): string {
+  const text = typeof value === 'string' ? value : JSON.stringify(value ?? 'unknown');
+  if ((/(hash|digest)/i.test(key) || /^(?:sha256:)?[0-9a-f]{64}$/i.test(text)) && text.length > 32) {
+    return `<code title="${esc(text)}">${esc(`${text.slice(0, 15)}…${text.slice(-12)}`)}</code>`;
+  }
+  return `<code class="json-value">${esc(text)}</code>`;
+}
+
+function definitionValue(value: unknown, key: string): string {
+  if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+    const nested = Object.entries(value as Record<string, unknown>).map(([name, entry]) => `<dt>${esc(name)}</dt><dd>${definitionValue(entry, name)}</dd>`).join('');
+    return `<dl>${nested}</dl>`;
+  }
+  if (Array.isArray(value)) return `<ul>${value.map((entry) => `<li>${valueMarkup(entry)}</li>`).join('')}</ul>`;
+  return valueMarkup(value, key);
+}
+
+export function definitionList(value: Record<string, unknown>): string {
+  const items = Object.entries(value).map(([key, entry]) => `<dt>${esc(key)}</dt><dd>${definitionValue(entry, key)}</dd>`).join('');
+  return `<dl class="definitions">${items}</dl>`;
+}
+
 export function shortValue(value: unknown): string {
   const text = String(value ?? 'unknown');
   if (text.length <= 32) return `<code>${esc(text)}</code>`;
@@ -51,7 +73,8 @@ export function page(title: string, source: string, content: string, script = fa
   const heading = isHome ? '' : `<div class="page-heading"><h1>${esc(title)}</h1>${sourceBadge}</div>`;
   const scripts = '<script src="/app.js" defer></script>' + (script
     ? '<script src="/timeline.js" defer></script><script src="/preview.js" defer></script>' : '') +
-    (pathname === '/judge' ? '<script src="/live.js" defer></script>' : '');
+    (pathname === '/judge' ? '<script src="/live.js" defer></script>' : '') +
+    (pathname.startsWith('/docs') ? '<script src="/docs.js" defer></script>' : '');
   const footer = isHome
     ? '<footer class="home-footer muted"><span>Synthetic data only · built with Tirion and Omega · supervised by Claude Code</span><span><a href="https://github.com/ometere123/rehearse">GitHub repository</a><a href="https://sonarcloud.io/dashboard?id=ometere123_rehearse">SonarQube dashboard</a></span></footer>'
     : '<footer class="muted">REHEARSE · Synthetic data only · unknown evidence is not success</footer>';

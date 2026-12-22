@@ -167,6 +167,7 @@ test('all server-rendered routes have source labels, synthetic scope and securit
     [`/runs/${recordedRun}`, 'LOCAL DETERMINISTIC'], [`/runs/${recordedRun}/evidence`, 'LOCAL DETERMINISTIC'],
     [`/reports/${recordedRun}`, 'LOCAL DETERMINISTIC'], ['/reports/shift/shift-01', 'RECORDED REPLAY'],
     ['/judge', 'LOCAL DETERMINISTIC TEST'], ['/docs', 'LOCAL DETERMINISTIC TEST'],
+    ...['overview', 'quickstart', 'architecture', 'scenarios', 'safety', 'evidence', 'limits', 'reference'].map((name) => [`/docs/${name}`, 'LOCAL DETERMINISTIC TEST']),
   ];
   for (const [path, label] of routes) {
     const response = await request(path);
@@ -175,11 +176,21 @@ test('all server-rendered routes have source labels, synthetic scope and securit
     assert.match(body, new RegExp(label));
     assert.match(body, /Synthetic/);
     assert.match(body, /Skip to content/);
+    if (path.startsWith('/docs')) assert.match(body, /aria-current="page"/);
+    if (['/judge', '/workspace', `/runs/${recordedRun}`, `/runs/${recordedRun}/evidence`, `/reports/${recordedRun}`, '/reports/shift/shift-01'].includes(path)) {
+      assert.doesNotMatch(body, /<pre\b[^>]*>\s*\{/);
+    }
     assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
     assert.equal(response.headers.get('x-frame-options'), 'DENY');
     assert.equal(response.headers.get('referrer-policy'), 'no-referrer');
     assert.match(response.headers.get('content-security-policy') ?? '', /default-src 'self'/);
   }
+  assert.equal((await request('/docs/not-a-page')).status, 404);
+  const docsHome = await request('/docs');
+  assert.match(await docsHome.text(), /Start[\s\S]*Understand[\s\S]*Check/);
+  const homeTitle = await (await request('/')).text();
+  assert.match(homeTitle, /<title>Overnight recovery crew · REHEARSE<\/title>/);
+  assert.doesNotMatch(homeTitle, /<title>REHEARSE[^<]*REHEARSE/);
   assert.equal(existsSync(join(home, 'journal.db')), false, 'GET page rendering must not create or mutate a missing journal');
   const shift = await request('/reports/shift/shift-01');
   const shiftBody = await shift.text();
@@ -285,7 +296,7 @@ test('run history filters and searches live and recorded sources on the server',
   assert.match(runBody, /Business checks/);
   assert.match(runBody, /Workflow/);
   assert.match(runBody, /Operations ledger/);
-  assert.match(runBody, /workflow_validate_backup/);
+  assert.match(runBody, /<th>Step<\/th>[\s\S]*?<td data-label="Step">validate<\/td>/);
   assert.match(runBody, /Raw recorded events/);
   const noMatch = await request('/runs?search=not-a-run-id');
   assert.match(await noMatch.text(), /No matching records/);
@@ -356,10 +367,10 @@ test('recorded bundle APIs verify evidence and provide sequenced events, reports
   assert.match(evidenceBody, /SonarQube/);
   const reportPage = await request(`/reports/${recordedRun}`);
   const reportBody = await reportPage.text();
-  assert.match(reportBody, /Recommended actions/);
+  assert.match(reportBody, /Needs you/);
   assert.match(reportBody, new RegExp(`S0 · Baseline restore · ${recordedRun.slice(0, 8)}`));
   assert.match(reportBody, /Limitations/);
-  assert.match(reportBody, /Agent narrative/);
+  assert.match(reportBody, /Narrative \(agent note; not an oracle\)/);
   const reportJson = await request(`/reports/${recordedRun}.json`);
   assert.equal(reportJson.status, 200);
   assert.match(reportJson.headers.get('content-disposition') ?? '', /attachment/);

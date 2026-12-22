@@ -224,6 +224,10 @@ test('finished live client output includes summaries, restart groups and bounded
   assert.ok(LIVE_JS.includes('Process 2 (resumed)'));
   assert.match(LIVE_JS, /Committed restore count/);
   assert.match(LIVE_JS, /Committed order count/);
+  assert.match(LIVE_JS, /Result: /);
+  assert.match(LIVE_JS, /backup refused/);
+  assert.match(LIVE_JS, /if\(data\.reporterNote\)/);
+  assert.doesNotMatch(LIVE_JS, /Verdict:|step\.actor|step\.ms\+' ms'/);
   assert.ok(LIVE_JS.includes('toFixed(6)'));
   assert.match(LIVE_JS, /360000/);
   assert.match(LIVE_JS, /5000/);

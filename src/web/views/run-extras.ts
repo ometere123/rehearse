@@ -1,32 +1,17 @@
 import type { EventRecord, OperationRecord } from '../../journal/types.ts';
-import { esc, json } from './shared.ts';
-
-function timelineState(kind: string, data: object): { label: string; marker: string } {
-  const nodeId = (data as { nodeId?: unknown }).nodeId;
-  if (kind === 'run.created') return { label: 'planned', marker: '□' };
-  if (kind === 'run.resumed') return { label: 'resumed', marker: '↻' };
-  if (kind === 'run.finished') return { label: 'terminal', marker: '■' };
-  if (kind === 'run.failed' || kind === 'workflow.step.failed') return { label: 'failed', marker: '×' };
-  if (kind === 'workflow.step.retrying') return { label: 'retry', marker: '↻' };
-  if (kind === 'workflow.step.started' && nodeId === 'verify') return { label: 'verifying', marker: '◇' };
-  if (kind === 'workflow.step.started' || kind === 'run.started') return { label: 'active', marker: '●' };
-  if (kind === 'workflow.step.finished' || kind === 'workflow.checkpointed') return { label: 'checkpointed', marker: '⬡' };
-  return { label: kind, marker: '◇' };
-}
+import { esc } from './shared.ts';
 
 export function timeline(events: EventRecord[], runId?: string): string {
   const rows = events.map((event) => {
     const data = event.data as { actor?: unknown; nodeId?: unknown };
-    const actor = data?.actor ?? data?.nodeId ?? 'workflow';
-    const state = timelineState(event.kind, event.data);
-    return `<li data-state="${esc(state.label)}" data-marker="${esc(state.marker)}">
-      <strong>${esc(state.label)}</strong> · ${esc(event.kind)} · ${esc(actor)} · ${esc(event.ts)}
-      <details><summary>Recorded event data</summary><pre>${esc(json(event.data))}</pre></details></li>`;
+    const actor = data?.actor ?? 'workflow';
+    const step = data?.nodeId ?? '—';
+    return `<tr><td data-label="Time">${esc(event.ts)}</td><td data-label="Event">${esc(event.kind)}</td><td data-label="Step">${esc(step)}</td><td data-label="Actor">${esc(actor)}</td></tr>`;
   }).join('');
   const latest = events.at(-1)?.seq ?? 0;
   const attributes = runId ? ` data-run-id="${esc(runId)}" data-after="${latest}"` : '';
   const empty = events.length ? '' : '<p class="panel">Loading or no events recorded.</p>';
-  return `${empty}<ol class="timeline" aria-label="Run event timeline" data-run-events${attributes}>${rows}</ol>`;
+  return `${empty}<div class="table-wrap"><table aria-label="Raw recorded events"><thead><tr><th>Time</th><th>Event</th><th>Step</th><th>Actor</th></tr></thead><tbody class="timeline" data-run-events${attributes}>${rows}</tbody></table></div>`;
 }
 
 export function operationLedger(operations: OperationRecord[]): string {

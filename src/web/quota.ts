@@ -140,7 +140,10 @@ class CounterStore {
     if (key.endsWith(':runs')) data.runs += amount;
     else if (key.endsWith(':today')) data.todayMicros += amount;
     else data.lifetimeMicros += amount;
-    const value = key.endsWith(':runs') ? data.runs : key.endsWith(':today') ? data.todayMicros : data.lifetimeMicros;
+    let value: number;
+    if (key.endsWith(':runs')) value = data.runs;
+    else if (key.endsWith(':today')) value = data.todayMicros;
+    else value = data.lifetimeMicros;
     if (!Number.isSafeInteger(value) || value < 0) throw new Error('Invalid quota counter');
     writeFile(this.filePath, data);
     return value;
