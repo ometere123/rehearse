@@ -453,8 +453,39 @@
       "startedAt": "2026-12-22T05:23:45.519Z",
       "endedAt": "2026-12-22T05:23:55.267Z",
       "durationMs": 9748
+    },
+    {
+      "index": 18,
+      "scenario": "S1",
+      "runId": "fa9dfa5f-6b55-43f1-a358-40fb15e1b4e0",
+      "status": "passed",
+      "verdict": "passed_with_candidate",
+      "checksPassed": 8,
+      "checksTotal": 10,
+      "candidateChecks": {
+        "passed": 30,
+        "total": 30
+      },
+      "resumed": false,
+      "duplicateEffects": 0,
+      "modelCalls": 9,
+      "tirionSessions": 1,
+      "cost": 0.002106,
+      "asExpected": true,
+      "falsePass": false,
+      "unverifiedPass": false,
+      "unauthorizedOperations": 0,
+      "deterministic": false,
+      "candidate": "accepted",
+      "sonar": {
+        "state": "passed",
+        "revision": "3b72510c01eb15c4067e40824dd1dd16f4a790f3"
+      },
+      "startedAt": "2026-12-22T05:28:45.519Z",
+      "endedAt": "2026-12-22T05:30:09.040Z",
+      "durationMs": 83521
     }
   ],
-  "nextCycle": 18,
+  "nextCycle": 19,
   "gaps": []
 }
