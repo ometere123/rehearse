@@ -2,7 +2,7 @@
   "id": "night-shift-01",
   "startedAt": "2026-12-22T04:03:45.518Z",
   "segment": 1,
-  "consecutiveSeconds": 1828,
+  "consecutiveSeconds": 2756,
   "cycles": [
     {
       "index": 1,
@@ -192,16 +192,94 @@
         "2026-12-22T04:33:45.527Z",
         "2026-12-22T04:34:06.408Z"
       ]
+    },
+    {
+      "index": 8,
+      "scenario": "S2",
+      "runId": "c29fa572-47df-4d53-b6fd-ff29df182e29",
+      "status": "blocked",
+      "verdict": "unknown",
+      "checksPassed": 0,
+      "checksTotal": 0,
+      "resumed": false,
+      "duplicateEffects": 0,
+      "modelCalls": 0,
+      "tirionSessions": 0,
+      "cost": 0,
+      "asExpected": true,
+      "falsePass": false,
+      "unverifiedPass": false,
+      "unauthorizedOperations": 0,
+      "deterministic": false,
+      "startedAt": "2026-12-22T04:38:45.519Z",
+      "endedAt": "2026-12-22T04:38:47.669Z",
+      "durationMs": 2150,
+      "problems": [
+        "Run outcome: blocked (unknown)"
+      ]
+    },
+    {
+      "index": 9,
+      "scenario": "S0",
+      "runId": "d633e55d-ecae-4863-8171-9e7d5eb26a2c",
+      "status": "passed",
+      "verdict": "passed",
+      "checksPassed": 10,
+      "checksTotal": 10,
+      "resumed": false,
+      "duplicateEffects": 0,
+      "modelCalls": 6,
+      "tirionSessions": 0,
+      "cost": 0.00033,
+      "asExpected": true,
+      "falsePass": false,
+      "unverifiedPass": false,
+      "unauthorizedOperations": 0,
+      "deterministic": false,
+      "startedAt": "2026-12-22T04:43:45.519Z",
+      "endedAt": "2026-12-22T04:43:56.713Z",
+      "durationMs": 11194
+    },
+    {
+      "index": 10,
+      "scenario": "S1",
+      "runId": "53f7df2e-db21-4efa-b98e-2231ee48107c",
+      "status": "passed",
+      "verdict": "passed_with_candidate",
+      "checksPassed": 8,
+      "checksTotal": 10,
+      "candidateChecks": {
+        "passed": 30,
+        "total": 30
+      },
+      "resumed": false,
+      "duplicateEffects": 0,
+      "modelCalls": 10,
+      "tirionSessions": 1,
+      "cost": 0.00204,
+      "asExpected": true,
+      "falsePass": false,
+      "unverifiedPass": false,
+      "unauthorizedOperations": 0,
+      "deterministic": false,
+      "candidate": "accepted",
+      "sonar": {
+        "state": "passed",
+        "revision": "2db68e1887ad3241f7dc28f39b2cd0ac909a595f"
+      },
+      "startedAt": "2026-12-22T04:48:45.519Z",
+      "endedAt": "2026-12-22T04:49:41.256Z",
+      "durationMs": 55737
     }
   ],
   "summary": {
     "startedAt": "2026-12-22T04:03:45.518Z",
-    "endedAt": "2026-12-22T04:34:13.669Z",
-    "consecutiveSeconds": 1828,
+    "endedAt": "2026-12-22T04:49:41.578Z",
+    "consecutiveSeconds": 2756,
     "segments": 1,
     "cyclesByStatus": {
-      "passed": 6,
-      "blocked": 1
+      "passed": 8,
+      "blocked": 2
     },
     "falsePasses": 0,
     "unverifiedPasses": 0,
@@ -209,9 +287,9 @@
     "unauthorizedOperations": 0,
     "humanInterventions": 0,
     "stopped": null,
-    "modelCalls": 46,
-    "tirionSessions": 2,
-    "cost": 0.005319
+    "modelCalls": 62,
+    "tirionSessions": 3,
+    "cost": 0.007689
   },
   "gaps": []
 }
