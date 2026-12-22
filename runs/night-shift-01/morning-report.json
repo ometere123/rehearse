@@ -2,7 +2,7 @@
   "id": "night-shift-01",
   "startedAt": "2026-12-22T04:03:45.518Z",
   "segment": 1,
-  "consecutiveSeconds": 19827,
+  "consecutiveSeconds": 20102,
   "cycles": [
     {
       "index": 1,
@@ -1797,16 +1797,41 @@
         "2026-12-22T09:33:45.525Z",
         "2026-12-22T09:34:02.852Z"
       ]
+    },
+    {
+      "index": 68,
+      "scenario": "S2",
+      "runId": "8ed8f641-69eb-4453-9924-16c6e0bc28f4",
+      "status": "blocked",
+      "verdict": "unknown",
+      "checksPassed": 0,
+      "checksTotal": 0,
+      "resumed": false,
+      "duplicateEffects": 0,
+      "modelCalls": 0,
+      "tirionSessions": 0,
+      "cost": 0,
+      "asExpected": true,
+      "falsePass": false,
+      "unverifiedPass": false,
+      "unauthorizedOperations": 0,
+      "deterministic": false,
+      "startedAt": "2026-12-22T09:38:45.519Z",
+      "endedAt": "2026-12-22T09:38:47.655Z",
+      "durationMs": 2136,
+      "problems": [
+        "Run outcome: blocked (unknown)"
+      ]
     }
   ],
   "summary": {
     "startedAt": "2026-12-22T04:03:45.518Z",
-    "endedAt": "2026-12-22T09:34:12.528Z",
-    "consecutiveSeconds": 19827,
+    "endedAt": "2026-12-22T09:38:47.691Z",
+    "consecutiveSeconds": 20102,
     "segments": 1,
     "cyclesByStatus": {
       "passed": 51,
-      "blocked": 16
+      "blocked": 17
     },
     "falsePasses": 0,
     "unverifiedPasses": 0,

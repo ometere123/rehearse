@@ -1797,8 +1797,33 @@
         "2026-12-22T09:33:45.525Z",
         "2026-12-22T09:34:02.852Z"
       ]
+    },
+    {
+      "index": 68,
+      "scenario": "S2",
+      "runId": "8ed8f641-69eb-4453-9924-16c6e0bc28f4",
+      "status": "blocked",
+      "verdict": "unknown",
+      "checksPassed": 0,
+      "checksTotal": 0,
+      "resumed": false,
+      "duplicateEffects": 0,
+      "modelCalls": 0,
+      "tirionSessions": 0,
+      "cost": 0,
+      "asExpected": true,
+      "falsePass": false,
+      "unverifiedPass": false,
+      "unauthorizedOperations": 0,
+      "deterministic": false,
+      "startedAt": "2026-12-22T09:38:45.519Z",
+      "endedAt": "2026-12-22T09:38:47.655Z",
+      "durationMs": 2136,
+      "problems": [
+        "Run outcome: blocked (unknown)"
+      ]
     }
   ],
-  "nextCycle": 68,
+  "nextCycle": 69,
   "gaps": []
 }
