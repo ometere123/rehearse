@@ -10,7 +10,7 @@ import type { JsonObject, ModelProvider } from '@future-agi/omega-core';
 import { scriptedModel } from '@future-agi/omega-core/testing';
 import type { RecoverySpec } from '../domain/spec.ts';
 import { specHash as hashSpec, validateSpec } from '../domain/spec.ts';
-import { digestJson } from '../domain/canonical.ts';
+import { digestJson, sha256 } from '../domain/canonical.ts';
 import { openJournal } from '../journal/journal.ts';
 import { LeaseHeldError, type Lease } from '../journal/types.ts';
 import { confinePath, resolveInside } from '../sandbox/paths.ts';
@@ -57,13 +57,13 @@ async function currentRevision(): Promise<string> {
   } catch { return 'unknown'; }
 }
 
-function localProvider(model: string, spec: RecoverySpec): ModelProvider {
+function localProvider(model: string, spec: RecoverySpec, plannerOutput?: string): ModelProvider {
   const steps = spec.schemaVersion === 1
     ? ['validate_backup', 'restore_snapshot', 'apply_recipe', 'start_service', 'order_flow']
     : ['validate_backup', 'restore_snapshot', 'start_service', 'order_flow'];
   return scriptedModel({ id: model, turns: Array.from({ length: 16 }, () => (request) => {
     const role = request.agent.id;
-    if (role === 'planner') return { content: JSON.stringify({ steps, rationale: 'Use only the spec-authorized operations.' }) };
+    if (role === 'planner') return { content: plannerOutput ?? JSON.stringify({ steps, rationale: 'Use only the spec-authorized operations.' }) };
     if (role === 'diagnoser') return { content: JSON.stringify({ failedChecks: [], hypothesis: 'Deterministic checks are authoritative.', repairable: false }) };
     if (role === 'repair') return { content: 'No repair is authorized without a configured repair port.' };
     if (role === 'reporter') return { content: 'Morning report generated from deterministic checks and operation records.' };
@@ -77,8 +77,8 @@ function limitProvider(provider: ModelProvider): ModelProvider {
     return provider.generate({ ...request, maxOutputTokens: Math.min(request.maxOutputTokens ?? cap, cap) });
   } };
 }
-function providerFor(mode: 'local' | 'live', spec: RecoverySpec, journal: ReturnType<typeof openJournal>, runId: string): ModelProvider {
-  if (mode === 'local') return limitProvider(localProvider(modelName(), spec));
+function providerFor(mode: 'local' | 'live', spec: RecoverySpec, journal: ReturnType<typeof openJournal>, runId: string, plannerOutput?: string): ModelProvider {
+  if (mode === 'local') return limitProvider(localProvider(modelName(), spec, plannerOutput));
   const name = modelName().includes(':') ? modelName() : `openai:${modelName()}`;
   return meterProvider(limitProvider(createProviderFromModel(name)), new BudgetMeter(journal), runId, 'live');
 }
@@ -101,7 +101,7 @@ async function saveTaskEvent(store: FileOmegaDurableTaskJournalStore, runId: str
 }
 interface ExecuteArgs {
   runId: string; runDir: string; spec: RecoverySpec; groundTruth: unknown; backupPath: string; mode: 'local' | 'live';
-  journalPath: string; ports?: RunPorts; checkpoint?: ResumeCheckpoint;
+  journalPath: string; ports?: RunPorts; checkpoint?: ResumeCheckpoint; plannerOutput?: string;
 }
 
 async function executeRun(args: ExecuteArgs): Promise<RunResult> {
@@ -116,7 +116,9 @@ async function executeRun(args: ExecuteArgs): Promise<RunResult> {
   heartbeat.unref();
   let tools: RecoveryToolContext | undefined;
   try {
-    journal.appendEvent(currentLease, args.checkpoint ? 'run.resumed' : 'run.started', { graphVersion: GRAPH_VERSION, mode: mode === 'local' ? 'local-deterministic' : 'live' });
+    journal.appendEvent(currentLease, args.checkpoint ? 'run.resumed' : 'run.started', {
+      graphVersion: GRAPH_VERSION, mode: mode === 'local' ? 'local-deterministic' : 'live', groundTruthDigest: digestJson(args.groundTruth),
+    });
     journal.setRunStatus(currentLease, 'running');
     const planWasValidated = journal.eventsAfter(runId).some((event) => event.kind === 'node.result' && (event.data as { nodeId?: unknown }).nodeId === 'plan_gate');
     const permittedPlan = spec.schemaVersion === 1
@@ -142,7 +144,7 @@ async function executeRun(args: ExecuteArgs): Promise<RunResult> {
     };
     const oracleDb = resolve(runDir, 'artifacts', 'oracle.db');
     if (existsSync(oracleDb)) tools.oraclePath = oracleDb;
-    const provider = providerFor(mode, spec, journal, runId);
+    const provider = providerFor(mode, spec, journal, runId, args.plannerOutput);
     const definitions = createRecoveryTools(tools);
     const crew = createCrewAgents(provider.id, {
       restore_snapshot: definitions.restore_snapshot, apply_recipe: definitions.apply_recipe,
@@ -220,7 +222,7 @@ export async function waitForExpiredLease(journalPath: string, runId: string): P
   if (delay > 0) await new Promise<void>((resolveWait) => setTimeout(resolveWait, delay));
 }
 
-export async function startRun(input: { spec: RecoverySpec; groundTruth: unknown; dirs: RunDirs; mode: 'local' | 'live'; ports?: RunPorts; recipePath?: string; runId?: string }): Promise<RunResult> {
+export async function startRun(input: { spec: RecoverySpec; groundTruth: unknown; dirs: RunDirs; mode: 'local' | 'live'; ports?: RunPorts; recipePath?: string; runId?: string; plannerOutput?: string }): Promise<RunResult> {
   const mode = input.mode ?? 'local';
   if (mode === 'live' && !process.env.OPENAI_API_KEY) throw new BlockedError('Live mode requires OPENAI_API_KEY');
   if (mode === 'live' && process.env.HTTPS_PROXY) process.env.NODE_USE_ENV_PROXY ??= '1';
@@ -247,7 +249,7 @@ export async function startRun(input: { spec: RecoverySpec; groundTruth: unknown
     journal.createRun({ runId, specHash: hashSpec(spec), graphVersion: GRAPH_VERSION, mode: mode === 'local' ? 'local-deterministic' : mode,
       scenarioId: spec.scenarioId, timeBudgetMs: spec.deadlineMs, revision: await currentRevision() });
   } finally { journal.close(); }
-  return executeRun({ runId, runDir, spec, groundTruth: input.groundTruth, backupPath, mode, journalPath, ports: input.ports });
+  return executeRun({ runId, runDir, spec, groundTruth: input.groundTruth, backupPath, mode, journalPath, ports: input.ports, plannerOutput: input.plannerOutput });
 }
 
 export async function resumeRun(runId: string, options: RunOptions = {}): Promise<RunResult> {
@@ -268,13 +270,18 @@ export async function resumeRun(runId: string, options: RunOptions = {}): Promis
     if (!run) throw new BlockedError(`Run ${runId} is not in the journal`);
     if (run.graphVersion !== GRAPH_VERSION) throw new BlockedError('Workflow graph version changed since the run started');
     if (run.specHash !== hashSpec(spec) || digestJson(storedSpec) !== digestJson(spec)) throw new BlockedError('Recovery spec changed since the run started');
-    if (digestJson(groundTruth) !== digestJson(storedTruth)) throw new BlockedError('Ground-truth snapshot changed since the run started');
+    const startEvent = journal.eventsAfter(runId).find((event) => event.kind === 'run.started');
+    const expectedTruthDigest = (startEvent?.data as { groundTruthDigest?: unknown } | undefined)?.groundTruthDigest;
+    if (typeof expectedTruthDigest !== 'string' || digestJson(storedTruth) !== expectedTruthDigest || digestJson(groundTruth) !== expectedTruthDigest) {
+      throw new BlockedError('Ground-truth snapshot changed since the run started');
+    }
     saved = journal.latestCheckpoint(runId);
     if (!saved) throw new BlockedError('No Omega checkpoint is available to resume');
     if (saved.graphVersion !== GRAPH_VERSION) throw new BlockedError('Checkpoint graph version does not match the active graph');
   } finally { journal.close(); }
   const backupPath = resolveInside(runDir, 'backup', 'backup.db');
   if (!existsSync(backupPath)) throw new BlockedError('Run backup snapshot is missing');
+  if (sha256(readFileSync(backupPath)) !== spec.backupDigest) throw new BlockedError('Run backup snapshot digest changed since the run started');
   await waitForExpiredLease(journalPath, runId);
   return executeRun({ runId, runDir, spec, groundTruth, backupPath, mode, journalPath, ports: options.ports,
     checkpoint: { checkpoint: saved.data as never, checkpointId: saved.checkpointId } });
