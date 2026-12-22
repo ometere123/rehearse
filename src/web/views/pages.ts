@@ -1,15 +1,32 @@
-import { esc, json, page, tagStatus, table } from './shared.ts';
+import { esc, json, page, shortValue, tagStatus, table } from './shared.ts';
 import type { CheckResult } from '../../verify/oracle.ts';
 import type { ReportDocument } from '../../report/report.ts';
 
-export interface HomeSample { runId: string; verdict: string; checks: CheckResult[]; provenance: string; source: string }
+export interface HomeSample {
+  runId: string; verdict: string; checks: CheckResult[]; scenario: string;
+  rto: ReportDocument['rto']; rpo: ReportDocument['rpo']; duplicateEffects: number | 'unknown';
+}
 export interface RunRow { id: string; status: string; scenario: string; source: string; updated: string }
 export interface RunFilter { status: string; scenario: string; source: string; search: string; page: number; pages: number; rows: RunRow[]; total: number }
 
 export function homeView(sample?: HomeSample): string {
-  const checks = sample ? table(['Business check', 'Outcome', 'Observed'], sample.checks.map((check) => [esc(check.checkId), tagStatus(check.outcome), esc(json(check.observed))])) : '<section class="panel"><h2>No verified run excerpt</h2><p>There is no verified recorded run available to quote. No sample is invented.</p></section>';
-  const provenance = sample ? `<p><a href="/runs/${encodeURIComponent(sample.runId)}">Open recorded run ${esc(sample.runId)}</a> · ${esc(sample.source)} · ${tagStatus(sample.verdict)}</p><p>${esc(sample.provenance)}</p>` : '';
-  return page('Restore confidence from observed evidence', 'LIVE + RECORDED REPLAY · RECOVERY ENGINEERING', `<section class="panel hero"><p>A restore rehearsal proves that a bounded recovery procedure restores business-correct state and independently verifies it. Exit 0 only says a process ended successfully; it does not establish that orders, inventory or recovery objectives are correct.</p><p><a href="/workspace">Configure a rehearsal</a> · <a href="/judge">Verify reference evidence</a></p></section><section><h2>Five-step method</h2><ol class="steps"><li>Define a synthetic scenario and recovery objectives.</li><li>Restore the known backup into an isolated fixture.</li><li>Execute the recorded recovery workflow with checkpoints.</li><li>Check business invariants and reconcile operations.</li><li>Verify provenance, report unknowns, and retain evidence.</li></ol></section><section><h2>Latest verified recorded run</h2>${checks}${provenance}</section><p><a href="/runs">Browse run history</a> · <a href="/workspace">Open workspace</a></p>`);
+  const ledger = sample ? `<p>Scenario: ${esc(sample.scenario)} · Verdict: ${tagStatus(sample.verdict)}</p>
+    <p>Checks: ${sample.checks.filter((check) => check.outcome === 'pass').length}/${sample.checks.length}</p>
+    <p>Synthetic RTO: ${esc(sample.rto.value)} ${esc(sample.rto.units)} ·
+    RPO: ${esc(sample.rpo.value)} ${esc(sample.rpo.units)}</p>
+    <p>Duplicate committed restore / order effects: ${esc(sample.duplicateEffects)}</p>
+    <p><a href="/runs/${encodeURIComponent(sample.runId)}">Open verified recorded run</a></p>`
+    : '<p>No verified recorded run is available. No sample is invented.</p>';
+  const content = `<div class="grid home-grid"><section class="hero"><p>A restore rehearsal independently checks
+    business-correct state. Exit 0 only says a process ended; it does not establish correct orders, inventory or
+    recovery objectives.</p><p><a href="/workspace">Configure a rehearsal</a> ·
+    <a href="/judge">Verify reference evidence</a></p></section><section class="panel">
+    <h2>Latest verified recorded run</h2>${ledger}</section></div>
+    <section><h2>Five-step method</h2><ol class="steps"><li>Define a synthetic scenario and recovery objectives.</li>
+    <li>Restore the known backup into an isolated fixture.</li><li>Execute the workflow with checkpoints.</li>
+    <li>Check business invariants and reconcile operations.</li><li>Verify provenance and retain evidence.</li>
+    </ol></section><p><a href="/runs">Browse run history</a></p>`;
+  return page('Restore confidence from observed evidence', '', content);
 }
 
 export function workspaceView(ready: boolean, reasons: string[], preview: string, budget: string, publicMode = false): string {
@@ -39,5 +56,5 @@ export function runView(run: RunDetail): string {
   const metrics = `<p>Checks ${passed}/${run.checks.length} · RTO ${esc(run.report?.rto?.value ?? 'unknown')} ` +
     `${esc(run.report?.rto?.units ?? '')} · RPO ${esc(run.report?.rpo?.value ?? 'unknown')} ` +
     `${esc(run.report?.rpo?.units ?? '')} · Spend ${esc(run.report?.spendUsd ?? 'unknown')} USD</p>`;
-  return page(title, run.source, `<section class="panel verdict"><h2>Verdict</h2><p>${tagStatus(run.status)} · ${esc(run.verdict)}</p><p>Run <code title="${esc(run.id)}">${esc(run.id.slice(0, 8))}</code> · created ${esc(run.created)} · revision ${esc(run.revision)}</p>${metrics}${run.stale}</section><section><h2>Business checks${failing.length ? ' · failures and unknowns first' : ''}</h2>${checks}</section><section><h2>Workflow</h2>${nodes}</section><section><h2>Operations ledger</h2>${run.operations}</section><p><a href="/runs/${encodeURIComponent(run.id)}/evidence">Evidence provenance</a> · <a href="/reports/${encodeURIComponent(run.id)}">Morning report</a></p><details><summary>Raw recorded events</summary>${polling}</details>`, run.live, `/runs/${run.id}`);
+  return page(title, run.source, `<section class="panel verdict"><h2>Verdict</h2><p>${tagStatus(run.status)}${run.status.toLowerCase() === run.verdict.toLowerCase() ? '' : ` · ${esc(run.verdict)}`}</p><p>Run <code title="${esc(run.id)}">${esc(run.id.slice(0, 8))}</code> · created ${esc(run.created)} · revision ${shortValue(run.revision)}</p>${metrics}${run.stale}</section><section><h2>Business checks${failing.length ? ' · failures and unknowns first' : ''}</h2>${checks}</section><section><h2>Workflow</h2>${nodes}</section><section><h2>Operations ledger</h2>${run.operations}</section><p><a href="/runs/${encodeURIComponent(run.id)}/evidence">Evidence provenance</a> · <a href="/reports/${encodeURIComponent(run.id)}">Morning report</a></p><details><summary>Raw recorded events</summary>${polling}</details>`, run.live, `/runs/${run.id}`);
 }

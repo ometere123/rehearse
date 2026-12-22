@@ -9,6 +9,14 @@ export function esc(value: unknown): string {
 
 export function json(value: unknown): string { return JSON.stringify(value, null, 2); }
 
+export function shortValue(value: unknown): string {
+  const text = String(value ?? 'unknown');
+  if (text.length <= 32) return `<code>${esc(text)}</code>`;
+  const short = `${text.slice(0, 15)}…${text.slice(-12)}`;
+  return `<button type="button" class="copy-value" data-copy-value="${esc(text)}" title="${esc(text)}" ` +
+    `aria-label="Copy full value"><code>${esc(short)}</code></button>`;
+}
+
 export function tagStatus(value: unknown): string {
   const status = String(value ?? 'unknown').toLowerCase();
   const aliases: Record<string, string> = { pass: 'passed', fail: 'failed', completed: 'passed' };
@@ -38,8 +46,8 @@ function mark(): string {
 export function page(title: string, source: string, content: string, script = false, pathname = '/'): string {
   const isDetail = /^\/(runs|reports)\/[^/]+/.test(pathname);
   const crumbs = isDetail ? '<p class="breadcrumb"><a href="/runs">Runs</a> / Details</p>' : '';
-  const scripts = script ? '<script src="/app.js" defer></script>' +
-    '<script src="/timeline.js" defer></script><script src="/preview.js" defer></script>' : '';
+  const scripts = '<script src="/app.js" defer></script>' + (script
+    ? '<script src="/timeline.js" defer></script><script src="/preview.js" defer></script>' : '');
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#245f9e"><title>${esc(title)} · REHEARSE</title>
@@ -51,7 +59,7 @@ ${mark()}<span>REHEARSE</span></a></div>
 <nav aria-label="Mobile navigation">${navigation(pathname)}</nav></details>
 <p class="sidebar-note">Synthetic data only</p></header>
 <main id="main">${crumbs}<div class="page-heading"><h1>${esc(title)}</h1>
-<span class="source">${esc(source)}</span></div>${content}</main>
+${source ? `<span class="source">${esc(source)}</span>` : ''}</div>${content}</main>
 <footer class="muted">REHEARSE · synthetic data · unknown evidence is not success</footer>${scripts}</body></html>`;
 }
 

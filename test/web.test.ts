@@ -3,6 +3,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, write
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
+import { DatabaseSync } from 'node:sqlite';
 import { exportRun } from '../src/evidence/export.ts';
 import { generateFixture } from '../src/reference/fixtures.ts';
 import { startRun } from '../src/runner/run.ts';
@@ -47,7 +48,7 @@ function postHeaders(extra: Record<string, string> = {}): Record<string, string>
 
  test('all server-rendered routes have source labels, synthetic scope and security headers', async () => {
   const routes = [
-    ['/', 'LIVE'], ['/workspace', 'LIVE'], ['/runs', 'RECORDED REPLAY'],
+    ['/', 'verified recorded run'], ['/workspace', 'LIVE'], ['/runs', 'RECORDED REPLAY'],
     [`/runs/${recordedRun}`, 'RECORDED REPLAY'], [`/runs/${recordedRun}/evidence`, 'RECORDED REPLAY'],
     [`/reports/${recordedRun}`, 'RECORDED REPLAY'], ['/reports/shift/shift-01', 'RECORDED REPLAY'],
     ['/judge', 'LOCAL DETERMINISTIC TEST'], ['/docs', 'LOCAL DETERMINISTIC TEST'],
@@ -129,7 +130,9 @@ test('nested cycle exports are discovered in run history', async () => {
 test('recorded bundle APIs verify evidence and provide sequenced events, reports and receipts', async () => {
   const verify = await request('/api/judge/verify', { method: 'POST', headers: postHeaders(), body: JSON.stringify({ runId: recordedRun }) });
   assert.equal(verify.status, 200);
-  assert.equal((await verify.json() as { ok: boolean }).ok, true);
+  const verification = await verify.json() as { ok: boolean; problems: string[] };
+  assert.equal(verification.ok, true);
+  assert.deepEqual(verification.problems, []);
   const tamper = await request('/api/judge/tamper', { method: 'POST', headers: postHeaders(), body: JSON.stringify({ runId: recordedRun }) });
   assert.equal(tamper.status, 200);
   const rejected = await tamper.json() as { ok: boolean; problems: string[] };
@@ -148,6 +151,19 @@ test('recorded bundle APIs verify evidence and provide sequenced events, reports
   const receipt = await request(`/api/runs/${recordedRun}/receipt`);
   assert.equal(receipt.status, 200);
   assert.match(await receipt.text(), /synthetic reference workload only/);
+  const evidencePage = await request(`/runs/${recordedRun}/evidence`);
+  const evidenceBody = await evidencePage.text();
+  assert.match(evidenceBody, /Provenance and scope/);
+  assert.match(evidenceBody, /Graph version/);
+  assert.match(evidenceBody, /Receipt/);
+  assert.match(evidenceBody, /SHA-256/);
+  assert.match(evidenceBody, /Download/);
+  assert.match(evidenceBody, /SonarQube/);
+  const reportPage = await request(`/reports/${recordedRun}`);
+  const reportBody = await reportPage.text();
+  assert.match(reportBody, /Recommended actions/);
+  assert.match(reportBody, /Limitations/);
+  assert.match(reportBody, /Agent narrative/);
   const reportJson = await request(`/reports/${recordedRun}.json`);
   assert.equal(reportJson.status, 200);
   assert.match(reportJson.headers.get('content-disposition') ?? '', /attachment/);
@@ -201,6 +217,8 @@ test('read keys enforce expiry; cross-origin, read-key writes, live auth and ove
   const tooLarge = await request('/api/runs', { method: 'POST', headers: postHeaders(), body: 'x'.repeat(4097) });
   assert.equal(tooLarge.status, 413);
   assert.equal((await request('/api/runs/missing-id')).status, 404);
+  assert.equal((await request('/runs/missing-id')).status, 404);
+  assert.equal((await request('/runs/missing-id/evidence')).status, 404);
   const notFound = await request('/missing-page');
   assert.equal(notFound.status, 404);
   assert.match(await notFound.text(), /404 · Not found/);
@@ -247,13 +265,63 @@ test('public mode disables live and operator input while allowing a creatable ho
   } finally { await publicServer.close(); }
 });
 
+test('environment public mode also disables live and operator input', async () => {
+  const publicServer = await startWebServer({ port: 0, home: join(root, 'env-public'), evidence,
+    env: { ...serverEnvironment, REHEARSE_PUBLIC: '1', REHEARSE_OPERATOR_TOKEN: 'configured' } });
+  try {
+    const workspace = await fetch(`${publicServer.url}/workspace`);
+    assert.doesNotMatch(await workspace.text(), /name="operatorToken"/);
+    const denied = await fetch(`${publicServer.url}/api/runs`, {
+      method: 'POST', headers: { 'content-type': 'application/json', origin: publicServer.url,
+        authorization: 'Bearer configured' }, body: JSON.stringify({ mode: 'live', scenario: 'S0' }),
+    });
+    assert.equal(denied.status, 403);
+  } finally { await publicServer.close(); }
+});
+
+test('interrupted S3 judge run resumes and reconciles its operation ledger', { timeout: 60000 }, async () => {
+  const sandboxHome = join(root, 's3-home');
+  const sandbox = await startWebServer({ port: 0, home: sandboxHome, evidence, env: serverEnvironment });
+  try {
+    const started = await fetch(`${sandbox.url}/api/judge/run`, {
+      method: 'POST', headers: { 'content-type': 'application/json', origin: sandbox.url },
+      body: JSON.stringify({ scenario: 'S3', seed: 1 }),
+    });
+    assert.equal(started.status, 202);
+    const { runId } = await started.json() as { runId: string };
+    let status = '';
+    for (let attempt = 0; attempt < 300; attempt += 1) {
+      const response = await fetch(`${sandbox.url}/api/runs/${runId}`);
+      if (response.ok) {
+        const data = await response.json() as { run: { status: string } };
+        status = data.run.status;
+        if (['passed', 'failed', 'blocked', 'unknown'].includes(status)) break;
+      }
+      await new Promise((resolveWait) => setTimeout(resolveWait, 100));
+    }
+    assert.equal(status, 'passed');
+    const db = new DatabaseSync(join(sandboxHome, 'journal.db'), { readOnly: true });
+    try {
+      const rows = db.prepare("SELECT tool, COUNT(*) AS count FROM operations WHERE run_id=? AND status='committed' GROUP BY tool")
+        .all(runId) as Array<{ tool: string; count: number }>;
+      assert.equal(rows.find((row) => row.tool === 'restore_snapshot')?.count, 1);
+      assert.equal(rows.find((row) => row.tool === 'order_flow')?.count, 1);
+      const resumed = db.prepare("SELECT COUNT(*) AS count FROM events WHERE run_id=? AND kind='run.resumed'")
+        .get(runId) as { count: number };
+      assert.equal(resumed.count, 1);
+    } finally { db.close(); }
+    const page = await fetch(`${sandbox.url}/runs/${runId}`);
+    assert.match(await page.text(), /reconciled/);
+  } finally { await sandbox.close(); }
+});
+
  test('workspace describes disabled live prerequisites and judge endpoints stay local', async () => {
   const workspace = await request('/workspace');
   const body = await workspace.text();
   assert.match(body, /Start LIVE run/);
   assert.match(body, /OPENAI_API_KEY is unavailable/);
   assert.match(body, /type="password"/);
-  const invalid = await request('/api/judge/run', { method: 'POST', headers: postHeaders(), body: JSON.stringify({ scenario: 'S3' }) });
+  const invalid = await request('/api/judge/run', { method: 'POST', headers: postHeaders(), body: JSON.stringify({ scenario: 'S4' }) });
   assert.equal(invalid.status, 400);
 });
 

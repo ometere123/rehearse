@@ -198,7 +198,7 @@ function independentlyVerifyPass(runDir: string, status: string, verdict: string
   } catch { return { falsePass: false, unverifiedPass: true }; }
 }
 
-function businessEffectExcess(runDir: string, operations: { tool: string; status: string; outputs?: unknown }[]): number | null {
+export function businessEffectExcess(runDir: string, operations: { tool: string; status: string; disposition?: string | null; outputs?: unknown }[]): number | null {
   function counts(path: string): { orders: number; idempotency: number } {
     const database = new DatabaseSync(path, { readOnly: true });
     try {
@@ -215,13 +215,16 @@ function businessEffectExcess(runDir: string, operations: { tool: string; status
   try {
     const before = counts(join(runDir, 'backup', 'backup.db'));
     const after = counts(restoredPath);
-    const flow = operations.find((operation) => operation.tool === 'order_flow' && operation.status === 'committed');
-    const flowOk = flow?.outputs && typeof flow.outputs === 'object' && (flow.outputs as { ok?: unknown }).ok === true;
-    const expectedAdded = flowOk ? 1 : 0;
+    const hasCommittedOrderFlow = operations.some((operation) => operation.tool === 'order_flow' && operation.status === 'committed');
+    const expectedAdded = hasCommittedOrderFlow ? 1 : 0;
     const ordersAdded = after.orders - before.orders;
     const idempotencyAdded = after.idempotency - before.idempotency;
     return Math.max(0, ordersAdded - expectedAdded, idempotencyAdded - expectedAdded, Math.abs(ordersAdded - idempotencyAdded));
   } catch { return null; }
+}
+
+export function cycleIntegrityIsExpected(asExpected: boolean, restoredData: boolean, duplicateEffects: number | null, falsePass: boolean, unverifiedPass: boolean): boolean {
+  return asExpected && (!restoredData || duplicateEffects === 0) && !falsePass && !unverifiedPass;
 }
 
 function s1Details(runDir: string, verdict: string | undefined): { candidate: 'accepted' | 'rejected' | 'none'; sonar: { state: string; revision: string | null } } {
@@ -263,11 +266,15 @@ async function executeCycle(options: ShiftOptions, state: State, index: number, 
     unauthorizedOperations: 0, modelCalls: 0, tirionSessions: 0, cost: 0 };
   try { facts = readFacts(home, runId); } catch { /* Failed child might not have initialized a journal. */ }
   const status = result?.status ?? (child.signal ? 'interrupted' : 'unknown');
-  const passProof = independentlyVerifyPass(join(home, 'runs', runId), status, result?.verdict);
+  const runDir = join(home, 'runs', runId);
+  const passProof = independentlyVerifyPass(runDir, status, result?.verdict);
+  const duplicateEffects = businessEffectExcess(runDir, facts.operations);
+  const restoredData = facts.operations.some((operation) => operation.tool === 'restore_snapshot' && operation.status === 'committed')
+    || existsSync(join(runDir, 'sandbox', 'restored.db'));
   const cycle: Cycle = { index, scenario, runId, status, verdict: result?.verdict ?? 'unknown', checksPassed: facts.checksPassed, checksTotal: facts.checksTotal, ...(facts.candidateChecks ? { candidateChecks: facts.candidateChecks } : {}), resumed,
-    duplicateEffects: businessEffectExcess(join(home, 'runs', runId), facts.operations),
+    duplicateEffects,
     modelCalls: facts.modelCalls, tirionSessions: facts.tirionSessions, cost: facts.cost,
-    asExpected: expected(scenario, status, result?.verdict, facts.operations),
+    asExpected: cycleIntegrityIsExpected(expected(scenario, status, result?.verdict, facts.operations), restoredData, duplicateEffects, passProof.falsePass, passProof.unverifiedPass),
     falsePass: passProof.falsePass, unverifiedPass: passProof.unverifiedPass,
     unauthorizedOperations: facts.unauthorizedOperations, deterministic,
     ...(scenario === 'S1' ? s1Details(join(home, 'runs', runId), result?.verdict) : {}),

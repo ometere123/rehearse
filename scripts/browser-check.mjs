@@ -27,7 +27,14 @@ async function keyboardTo(page, label, limit = 80) {
 
 async function capture(page, name, path, size) {
   await page.setViewportSize(size);
-  await page.goto(`${server.url}${path}`);
+  if (name.startsWith('error-')) {
+    const response = await page.request.get(`${server.url}${path}`);
+    assert.equal(response.status(), 404);
+    await page.goto(server.url);
+    await page.setContent(await response.text());
+  } else {
+    await page.goto(`${server.url}${path}`);
+  }
   await page.evaluate(() => document.fonts.ready);
   const widths = await page.evaluate(() => ({
     scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth,
@@ -60,6 +67,8 @@ try {
   await page.waitForURL('**/judge');
   await keyboardTo(page, 'Verify this evidence');
   await page.waitForFunction(() => document.querySelector('[role=status]')?.textContent?.includes('"ok":true'));
+  await keyboardTo(page, 'Tamper a copy and verify again');
+  await page.waitForFunction(() => document.querySelector('[role=status]')?.textContent?.includes('Verification rejected'));
   await keyboardTo(page, 'Run S0 sandbox rehearsal');
   await page.waitForURL(/\/runs\/[a-z0-9-]{6,64}$/, { timeout: 30_000 });
   await keyboardTo(page, 'Morning report');

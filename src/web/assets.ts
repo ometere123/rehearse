@@ -26,6 +26,8 @@ main,footer { max-width:1152px; margin-left:240px; padding:24px 32px; }
 main { min-height:85vh; }
 .page-heading { display:flex; align-items:center; flex-wrap:wrap; gap:12px; }
 .source { font-size:12px; color:var(--muted); border:1px solid var(--line); padding:2px 6px; }
+.copy-value { background:none; border:0; padding:0; color:inherit; font-weight:inherit; text-align:left; }
+.copy-value:hover { text-decoration:underline; }
 .breadcrumb,.muted { color:var(--muted); }
 h1 { font-size:30px; line-height:1.15; letter-spacing:-.025em; }
 h2 { font-size:20px; line-height:1.25; }
@@ -46,11 +48,16 @@ button:disabled { opacity:.6; cursor:not-allowed; }
 pre { white-space:pre-wrap; overflow-wrap:anywhere; background:var(--bg); border:1px solid var(--line); padding:12px; }
 table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; }
 th,td { text-align:left; border-bottom:1px solid var(--line); padding:8px; overflow-wrap:anywhere; }
-th { color:var(--muted); text-transform:uppercase; font-size:12px; }
+th { color:var(--muted); text-transform:uppercase; font-size:12px; overflow-wrap:normal; white-space:nowrap; }
+@media (min-width:960px) { .home-grid { grid-template-columns:1fr 1fr; } }
 tbody tr:hover { background:var(--bg); }
+.diff span { display:block; }
+.diff-added { color:var(--pass); }
+.diff-removed { color:var(--failed); }
 .error { border-left:4px solid var(--failed); padding:8px 12px; }
 .verdict { border-left:4px solid var(--accent); }
 .actions { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+[data-live-status] { white-space:pre-wrap; }
 .hero { padding:24px; }
 .steps { counter-reset:steps; list-style:none; padding:0; display:flex; gap:16px; }
 .steps li { counter-increment:steps; flex:1; }
@@ -74,7 +81,15 @@ export const JS = `
 document.addEventListener('DOMContentLoaded', () => {
   const status = document.querySelector('[data-live-status]');
   const form = document.querySelector('[data-live-form]');
+  document.querySelectorAll('[data-copy-value]').forEach(button => button.addEventListener('click', async () => {
+    try {
+      if (!navigator.clipboard) throw new Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(button.dataset.copyValue);
+      button.setAttribute('aria-label', 'Copied full value');
+    } catch { button.setAttribute('aria-label', 'Copy unavailable'); }
+  }));
   async function watch(id) {
+    await new Promise(resolve => setTimeout(resolve, 1000));
     for (let i = 0; i < 60; i++) {
       const response = await fetch('/api/runs/' + encodeURIComponent(id));
       if (response.status === 404) { await new Promise(resolve => setTimeout(resolve, 100)); continue; }
@@ -114,7 +129,13 @@ document.addEventListener('DOMContentLoaded', () => {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Request failed');
       if (button.dataset.action === 'run') await watch(data.runId);
-      else if (status) status.textContent = JSON.stringify(data);
+      else if (status) {
+        const groups = ['Manifest and receipt identity', 'Artifact paths, sizes and hashes', 'Spec and canonical data',
+          'Timeline and checkpoints', 'Effects and verdict consistency'];
+        const detail = data.ok ? 'covered by successful verification' : 'not independently determined';
+        status.textContent = (data.ok ? 'Verification passed. ' : 'Verification rejected. ') + JSON.stringify(data) +
+          '\\n' + groups.map(group => group + ': ' + detail).join('\\n');
+      }
     } catch (error) { if (status) status.textContent = error.message; } finally { button.disabled = false; }
   }));
 });
