@@ -47,3 +47,11 @@ Export then verify OK; tamper a check, the receipt, or swap in another run's che
 secret in a log blocks export; CLI exit codes for S0 (0), S2 (3), bad spec (2) in local mode.
 
 Finish with `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` passing.
+
+## Current code notes
+`startRun`/`resumeRun` are in `src/runner/run.ts`; journal API in `src/journal/journal.ts`
+(events carry `node.result {nodeId, result}` per workflow step). Another task is concurrently
+editing `src/repair/**`, `src/quality/**`, `src/crew/**`, `src/runner/run.ts` — do not edit those
+files. Quality/repair data for the bundle comes only from journal events and `<runDir>/artifacts/`
+(absent means "not run" / unknown). Verdict re-derivation rule: see `finalize` in
+`src/crew/workflow.ts`. Add `"start": "node src/cli.ts serve"` is NOT part of this task.

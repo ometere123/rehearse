@@ -12,6 +12,7 @@
   "files": [
     "dist",
     "fixtures",
+    "config/prices.json",
     "README.md",
     "LICENSE"
   ],
