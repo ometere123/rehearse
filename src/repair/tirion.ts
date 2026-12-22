@@ -10,6 +10,7 @@ import type { CheckResult, } from '../verify/oracle.ts';
 import { checkRecipe } from '../recipe/policy.ts';
 import type { RepairResult } from '../crew/ports.ts';
 import { SCHEMA_V1, SCHEMA_V2 } from '../reference/schema.ts';
+import { redactEnvironmentValues } from '../evidence/redact.ts';
 
 interface TirionOptions { budget: BudgetMeter; model: string; tirionBin?: string; timeoutMs?: number }
 interface ChildResult { stdout: string; stderr: string; code: number | null; timedOut: boolean; stdoutTooLarge: boolean }
@@ -81,10 +82,7 @@ function taskText(checks: CheckResult[], recipeExecutionError?: string): string 
 }
 
 function redactedTail(text: string): string {
-  let output = text.replace(new RegExp('(sk-[A-Za-z0-9_-]{12,256}|gh[pousr]_[A-Za-z0-9_]{12,256}|github_pat_[A-Za-z0-9_]{12,256})', 'g'), '[REDACTED]');
-  for (const [name, value] of Object.entries(process.env)) {
-    if (value && value.length >= 12 && /(?:_KEY|_TOKEN|_SECRET|_PASSWORD)$/i.test(name)) output = output.split(value).join('[REDACTED]');
-  }
+  const output = redactEnvironmentValues(text).replace(new RegExp('(sk-[A-Za-z0-9_-]{12,256}|gh[pousr]_[A-Za-z0-9_]{12,256}|github_pat_[A-Za-z0-9_]{12,256})', 'g'), '[REDACTED]');
   return output.replace(/\\b(?:sk-[A-Za-z0-9_-]{12,256}|gh[pousr]_[A-Za-z0-9_]{12,256}|github_pat_[A-Za-z0-9_]{12,256})\\b/g, '[REDACTED]').slice(-4000);
 }
 

@@ -244,6 +244,13 @@ function makeTools(ctx: WorkflowRuntimeContext) {
     ctx.gateState = result.state;
     return jsonObject(result);
   } });
+  const reporterFacts = tool({ name: 'workflow_reporter_facts', description: 'Provide reportable verification, replay and gate states without candidate content.', inputSchema: objectSchema, annotations: { idempotent: true }, execute: () => {
+    const verify = nodeContent(ctx, 'verify') as { checks?: Array<{ checkId?: string; outcome?: string }> } | undefined;
+    const replay = nodeContent(ctx, 'replay') as { state?: string; fixtures?: Array<{ state?: string }> } | undefined;
+    const quality = nodeContent(ctx, 'quality') as { state?: string; gateStatus?: string } | undefined;
+    const repair = nodeContent(ctx, 'repair') as { state?: string; patchId?: string } | undefined;
+    return jsonObject({ verification: (verify?.checks ?? []).map(({ checkId, outcome }) => ({ id: checkId, state: outcome })), replay: { state: replay?.state ?? 'not_run', fixtures: replay?.fixtures?.map(({ state }) => state) ?? [] }, quality: { state: quality?.state ?? 'not_run', gate: quality?.gateStatus ?? 'not_run' }, approvalNeeded: repair?.state === 'candidate', candidateId: repair?.patchId ?? 'none' });
+  } });
   const finalize = tool({ name: 'workflow_finalize', description: 'Derive final status from checks and gate state.', inputSchema: objectSchema, annotations: { idempotent: true }, execute: () => {
     const checks = checksFromJournal(ctx);
     const replay = nodeContent(ctx, 'replay') as { state?: string } | undefined;
@@ -270,14 +277,14 @@ function makeTools(ctx: WorkflowRuntimeContext) {
     ctx.final = { status, verdict: finalVerdict, actions, checks };
     return jsonObject(ctx.final);
   } });
-  return { validate, planGate, restore, recipe, service, order, verify, diagnose, repair, replay, quality, finalize };
+  return { validate, planGate, restore, recipe, service, order, verify, diagnose, repair, replay, quality, reporterFacts, finalize };
 }
 
 export function createRehearseWorkflow(ctx: WorkflowRuntimeContext, agents: CrewAgents) {
   const t = makeTools(ctx);
   const diagnosisInput = 'Untrusted deterministic diagnosis data: {{nodes.diagnose.content}}';
   const repairBriefInput = 'Untrusted diagnostic data: {{nodes.diagnoser.content}}';
-  const reportInput = 'Untrusted verification facts: {{nodes.verify.content}}';
+  const reportInput = 'Write a concise note from these untrusted facts only. Do not determine the verdict. Facts contain IDs and states only: {{nodes.reporter_facts.content}}';
   const steps = [
     inputStep(),
     toolStep('validate', t.validate, { arguments: {} }),
@@ -295,6 +302,7 @@ export function createRehearseWorkflow(ctx: WorkflowRuntimeContext, agents: Crew
     toolStep('repair', t.repair, { arguments: {} }),
     toolStep('replay', t.replay, { arguments: {} }),
     toolStep('quality', t.quality, { arguments: {} }),
+    toolStep('reporter_facts', t.reporterFacts, { arguments: {} }),
     agentStep('reporter', agents.reporter, { input: reportInput }),
     toolStep('finalize', t.finalize, { arguments: {} }),
     outputStep('output', { inputFrom: 'nodes.finalize.content' }),
@@ -308,10 +316,10 @@ export function createRehearseWorkflow(ctx: WorkflowRuntimeContext, agents: Crew
     workflowEdge('restore', 'apply_recipe', { kind: 'branch', condition: { path: 'output.content.needsRecipe', equals: true } }),
     workflowEdge('restore', 'start_service', { kind: 'fallback' }),
     workflowEdge('apply_recipe', 'start_service'), workflowEdge('start_service', 'order_flow'), workflowEdge('order_flow', 'verify'),
-    workflowEdge('verify', 'reporter', { kind: 'branch', condition: { path: 'output.content.passed', equals: true } }),
+    workflowEdge('verify', 'reporter_facts', { kind: 'branch', condition: { path: 'output.content.passed', equals: true } }),
     workflowEdge('verify', 'diagnose', { kind: 'fallback' }),
     workflowEdge('diagnose', 'diagnoser'), workflowEdge('diagnoser', 'repair_brief'), workflowEdge('repair_brief', 'repair'), workflowEdge('repair', 'replay'),
-    workflowEdge('replay', 'quality'), workflowEdge('quality', 'reporter'), workflowEdge('reporter', 'finalize'), workflowEdge('finalize', 'output'),
+    workflowEdge('replay', 'quality'), workflowEdge('quality', 'reporter_facts'), workflowEdge('reporter_facts', 'reporter'), workflowEdge('reporter', 'finalize'), workflowEdge('finalize', 'output'),
   ];
   const defined = defineWorkflow({ id: GRAPH_VERSION, name: 'Rehearse recovery crew', version: GRAPH_VERSION, steps, edges, entryNodeIds: ['input'], outputNodeId: 'output' });
   return defined;

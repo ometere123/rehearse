@@ -7,7 +7,7 @@ import { generateFixture } from '../src/reference/fixtures.ts';
 import { startRun } from '../src/runner/run.ts';
 import { exportRun } from '../src/evidence/export.ts';
 import { verifyBundle } from '../src/evidence/verify.ts';
-import { redact, scanForSecrets } from '../src/evidence/redact.ts';
+import { redact, redactEnvironmentValues, scanForSecrets } from '../src/evidence/redact.ts';
 import { renderShiftReport, type ReportDocument } from '../src/report/report.ts';
 
 let root = '';
@@ -73,6 +73,13 @@ test('check tampering, receipt tampering and cross-run check substitution are re
   cpSync(bundleOne, swappedCopy, { recursive: true });
   writeFileSync(join(swappedCopy, 'checks.json'), readFileSync(join(bundleTwo, 'checks.json')));
   assert.equal(verifyBundle(swappedCopy).ok, false);
+});
+
+test('environment redaction ignores public project keys and short KEY names', () => {
+  const clean = redactEnvironmentValues('project=sonar-public-key short=1 real=abcdefghijklmnop', {
+    SONAR_PROJECT_KEY: 'sonar-public-key', FOO_KEYS_BAR: '1', API_TOKEN: 'abcdefghijklmnop',
+  });
+  assert.equal(clean, 'project=sonar-public-key short=1 real=[REDACTED]');
 });
 
 test('redaction covers common credential patterns and secret scanning names files', () => {
