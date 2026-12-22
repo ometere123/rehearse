@@ -72,17 +72,18 @@ test('docs use the shared heading slug, labeled narrow tables, and code-block he
   assert.doesNotMatch(DOCS_CSS, /min-width:36rem/);
 });
 
-test('judge live cards describe S0, S2 and S3 and recorded S1 stays first', () => {
+test('judge live cards lead with S1 and describe S0, S2 and S3; recorded S1 stays first', () => {
   const html = judgeView([
     { id: 'run-s0-12345678', scenario: 'S0', scenarioName: 'Clean', verdict: 'passed', checks: [], demonstrates: 'restore' },
     { id: 'run-s1-12345678', scenario: 'S1', scenarioName: 'Repair', verdict: 'passed', checks: [], demonstrates: 'repair' },
   ], undefined, true);
-  assert.match(html, /data-live-scenario="S0"/);
+  assert.ok(html.indexOf('data-live-scenario="S1"') < html.indexOf('data-live-scenario="S0"'));
+  assert.ok(html.includes('Wrong prices, exit 0</h3>'));
   assert.ok(html.includes('Clean restore</h3><p>Real agents restore the backup, check the data and write the report.</p>'));
   assert.ok(html.includes('Corrupt backup</h3><p>One byte is wrong. Watch it get refused before any agent runs.</p>'));
   assert.ok(html.includes('Pull the plug</h3><p>We really kill the process mid-run. A new one finishes the job.</p>'));
-  assert.equal((html.match(/>Run it live<\/button>/g) ?? []).length, 3);
-  assert.equal((html.match(/data-live-scenario=/g) ?? []).length, 3);
+  assert.equal((html.match(/>Run it live<\/button>/g) ?? []).length, 4);
+  assert.equal((html.match(/data-live-scenario=/g) ?? []).length, 4);
   assert.ok(html.indexOf('S1 · Repair') < html.indexOf('S0 · Clean'));
   assert.ok(html.indexOf('Recorded reference runs') < html.indexOf('Fresh sandbox rehearsal'));
 });
@@ -423,8 +424,8 @@ test('recorded bundle APIs verify evidence and provide sequenced events, reports
   const reportBody = await reportPage.text();
   assert.match(reportBody, /Needs you/);
   assert.match(reportBody, new RegExp(`S0 · Baseline restore · ${recordedRun.slice(0, 8)}`));
-  assert.match(reportBody, /Limitations/);
-  assert.match(reportBody, /Narrative \(agent note; not an oracle\)/);
+  assert.match(reportBody, /<h2[^>]*>Limits<\/h2>/);
+  assert.match(reportBody, /Written by a model\. The answers above come from recorded checks\./);
   const reportJson = await request(`/reports/${recordedRun}.json`);
   assert.equal(reportJson.status, 200);
   assert.match(reportJson.headers.get('content-disposition') ?? '', /attachment/);

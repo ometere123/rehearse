@@ -37,11 +37,13 @@ synthetic.
 
 ## How a judge can try it
 
-1. Open the Judge page and press **S0**. Real agents restore, check and report in about 45 seconds; the free server is slow
+1. Open the Judge page and press **S1**. The migration exits 0 and $19.99 has become $0.19. Tirion repairs
+   the recipe, SonarQube checks that exact file, and it waits for approval (about 2 minutes).
+2. Press **S0**. Real agents restore, check and report in about 45 seconds; the free server is slow
    to start.
-2. Press **S2**. The corrupt backup is refused; no agent runs (about 30 seconds).
-3. Press **S3**. The process is killed after the restore, and a new one finishes the run (about 2 minutes).
-4. S1, the Tirion repair, is recorded because the hosted server does not have Tirion.
+3. Press **S2**. The corrupt backup is refused; no agent runs (about 30 seconds).
+4. Press **S3**. The process is killed after the restore, and a new one finishes the run (about 2 minutes).
+5. On your own machine: `node scripts/pull-the-plug.mjs --mode local` kills and resumes a run for free.
 
 Limits: one run at a time, 25 a day, $0.01 a run, $0.05 a day and $0.25 in total.
 

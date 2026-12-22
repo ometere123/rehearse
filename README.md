@@ -28,7 +28,7 @@ Agents propose; code decides. Unknown or missing results count as failures.
 | Id | Situation | Expected result | Public site |
 |---|---|---|---|
 | S0 | Clean backup | `passed` | live |
-| S1 | Old schema, broken recipe | `passed_with_candidate` after repair and gate | recorded |
+| S1 | Old schema, broken recipe | `passed_with_candidate` after repair and gate | live |
 | S2 | Corrupt backup | `blocked`, nothing restored | live |
 | S3 | Killed mid-run | resumes, no action repeated | live |
 
@@ -62,8 +62,8 @@ Live mode, settings and every command are in the
 - **Omega** (`@future-agi/omega-core`) runs the agent workflow, its checkpoints and its resume.
 - **[SonarQube Cloud](https://sonarcloud.io/dashboard?id=ometere123_rehearse)** gates this repository
   with the unchanged *Sonar way* gate, and gates each repair in a separate project.
-- **Claude Code** supervised: planning, briefs, review, verification, small interface fixes, docs
-  and the launch video.
+- **Claude Code** supervised: planning, briefs, review, verification, small interface fixes, the
+  setup that runs S1 on the free server, docs and the launch video.
 
 ## Results from one unattended night
 

@@ -7,7 +7,6 @@ import { generateFixture } from '../reference/fixtures.ts';
 import { applyRecipe } from '../recipe/apply.ts';
 import { startService } from '../reference/service.ts';
 import { businessDigest, readBusinessData } from '../reference/data.ts';
-import { startRun } from '../runner/run.ts';
 
 const scenarios = ['S0', 'S1', 'S2', 'S3'] as const;
 const referenceClock = '2025-02-01T12:00:00.000Z';
@@ -46,6 +45,7 @@ async function runRehearse(seed: number, scenario: typeof scenarios[number], roo
   const fixture = generateFixture({ seed, scenarioId: scenario, dir: join(root, 'rehearse-input'), referenceClock });
   const started = performance.now();
   try {
+    const { startRun } = await import('../runner/run.ts');
     const result = await startRun({ spec: fixture.spec, groundTruth: fixture.groundTruth, dirs: { home: join(root, 'rehearse-home'), backupPath: fixture.backupPath }, mode: 'local', recipePath: resolve('fixtures/recipes/orders-v1-to-v2.defective.sql') });
     return { status: result.status, wallMs: performance.now() - started, hasTruth: true };
   } catch { return { status: 'failed', wallMs: performance.now() - started, hasTruth: true }; }

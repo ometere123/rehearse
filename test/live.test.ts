@@ -5,9 +5,10 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { Script } from 'node:vm';
 import { BudgetMeter } from '../src/budget/meter.ts';
 import { openJournal, type Journal } from '../src/journal/journal.ts';
-import { PublicQuota, QuotaRefusal } from '../src/web/quota.ts';
+import { assumedAfterLoss, DAILY_SPEND_CAP_MICROS, LIFETIME_SPEND_CAP_MICROS, PublicQuota, QuotaRefusal } from '../src/web/quota.ts';
 import { LIVE_JS } from '../src/web/live-client.ts';
 import { publicLiveRunStatus } from '../src/web/live.ts';
 import { startWebServer } from '../src/web/server.ts';
@@ -84,8 +85,12 @@ async function fakeRedis(): Promise<{ server: Server; url: string; values: Map<s
         const [operation, key, amount] = parsed.command;
         if (operation === 'AUTH') socket.write('+OK\r\n');
         else if (operation === 'GET') {
-          const value = values.get(key ?? '') ?? 0;
-          socket.write(value ? `$${String(value).length}\r\n${value}\r\n` : '$-1\r\n');
+          const value = values.get(key ?? '');
+          socket.write(value !== undefined ? `$${String(value).length}\r\n${value}\r\n` : '$-1\r\n');
+        } else if (operation === 'SET') {
+          const [, , value, nx] = parsed.command;
+          if (nx === 'NX' && values.has(key ?? '')) socket.write('$-1\r\n');
+          else { values.set(key ?? '', Number(value)); socket.write('+OK\r\n'); }
         } else if (operation === 'INCRBY') {
           const value = (values.get(key ?? '') ?? 0) + Number(amount);
           values.set(key ?? '', value);
@@ -101,10 +106,35 @@ async function fakeRedis(): Promise<{ server: Server; url: string; values: Map<s
   return { server, url: `redis://:secret@127.0.0.1:${address.port}`, values };
 }
 
+test('Redis quota loss closes today and uses an upper-bound lifetime assumption', async () => {
+  const assumed = assumedAfterLoss(new Date());
+  assert.ok(assumed.lifetimeMicros <= LIFETIME_SPEND_CAP_MICROS);
+  assert.equal(assumed.todayMicros, DAILY_SPEND_CAP_MICROS);
+  const { root, home } = temporaryHome();
+  const redis = await fakeRedis();
+  try {
+    const quota = new PublicQuota(home, { REHEARSE_KV_URL: redis.url });
+    await assert.rejects(quota.reserve(), /daily spend cap/);
+    assert.ok((redis.values.get(`${today()}:today`) ?? 0) >= DAILY_SPEND_CAP_MICROS);
+    const preserved = redis.values.get('lifetime');
+    assert.ok(preserved !== undefined);
+    redis.values.set('lifetime', 100_000);
+    redis.values.delete(`${today()}:today`);
+    await quota.reserve();
+    assert.equal(redis.values.get('lifetime'), 110_000);
+    assert.notEqual(redis.values.get('lifetime'), preserved);
+  } finally {
+    await new Promise<void>((resolve, reject) => redis.server.close((error) => error ? reject(error) : resolve()));
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('RESP quota store authenticates, reads and increments counters', async () => {
   const { root, home } = temporaryHome();
   const redis = await fakeRedis();
   try {
+    redis.values.set('lifetime', 0);
+    redis.values.set(`${today()}:today`, 0);
     const quota = new PublicQuota(home, { REHEARSE_KV_URL: redis.url });
     const reservedDay = await quota.reserve();
     const status = await quota.status();
@@ -191,8 +221,10 @@ test('public live endpoint validates exact payload and leaves operator endpoint 
   const server = await startWebServer({ port: 0, home, evidence: join(root, 'evidence'), env: {}, public: true });
   try {
     const headers = { origin: server.url, 'content-type': 'application/json' };
-    const bad = await fetch(`${server.url}/api/judge/live`, { method: 'POST', headers, body: JSON.stringify({ scenario: 'S1' }) });
+    const bad = await fetch(`${server.url}/api/judge/live`, { method: 'POST', headers, body: JSON.stringify({ scenario: 'S9' }) });
     assert.equal(bad.status, 400);
+    const noRepairTools = await fetch(`${server.url}/api/judge/live`, { method: 'POST', headers, body: JSON.stringify({ scenario: 'S1' }) });
+    assert.equal(noRepairTools.status, 503);
     const extra = await fetch(`${server.url}/api/judge/live`, { method: 'POST', headers, body: JSON.stringify({ scenario: 'S0', seed: 1 }) });
     assert.equal(extra.status, 400);
     const missing = await fetch(`${server.url}/api/judge/live`, { method: 'POST', headers, body: JSON.stringify({ scenario: 'S0' }) });
@@ -217,6 +249,8 @@ test('public live endpoint validates exact payload and leaves operator endpoint 
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('the live client script parses', () => { assert.doesNotThrow(() => new Script(LIVE_JS)); });
 
 test('finished live client output includes summaries, restart groups and bounded polling', () => {
   assert.match(LIVE_JS, /Starting the run…/);

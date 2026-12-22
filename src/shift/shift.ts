@@ -43,7 +43,7 @@ export function childEnv(mode: string, fault: string | undefined, budgetUsd: num
   const keys = ['PATH', 'HOME', 'TMPDIR', 'HTTPS_PROXY', 'HTTP_PROXY', 'NO_PROXY', 'http_proxy', 'https_proxy', 'no_proxy',
     'SSL_CERT_FILE', 'NODE_EXTRA_CA_CERTS', 'JAVA_TOOL_OPTIONS', 'OPENAI_API_KEY', 'SONAR_TOKEN', 'SONAR_ORGANIZATION',
     'SONAR_PROJECT_KEY', 'SONAR_CANDIDATE_PROJECT_KEY', 'TIRION_BIN', 'REHEARSE_MODEL', 'REHEARSE_REPAIR_MODEL',
-    'REHEARSE_REVISION', 'REHEARSE_ALLOWED_ROOT'];
+    'REHEARSE_REVISION', 'REHEARSE_ALLOWED_ROOT', 'REHEARSE_REPAIR_CAP_USD', 'NODE_OPTIONS', 'NODE_COMPILE_CACHE'];
   const env: NodeJS.ProcessEnv = { REHEARSE_BUDGET_USD: String(budgetUsd) };
   for (const key of keys) if (source[key] !== undefined) env[key] = source[key];
   if (mode === 'live') env.NODE_USE_ENV_PROXY = '1';

@@ -5,7 +5,7 @@ Four situations, each with an outcome fixed in advance.
 | | Situation | Expected result | On the public site |
 |---|---|---|---|
 | **S0** | Clean backup | `passed` | Run it live |
-| **S1** | Old schema and a broken migration recipe | `passed_with_candidate` after repair, otherwise `failed` | Recorded |
+| **S1** | Old schema and a broken migration recipe | `passed_with_candidate` after repair, otherwise `failed` | Run it live, or read the recorded run |
 | **S2** | Corrupt or missing backup | `blocked`, nothing restored | Run it live |
 | **S3** | Process killed mid-run | `passed` after resume, nothing repeated | Run it live |
 
@@ -31,7 +31,7 @@ SELECT sku, name, CAST(ROUND(price * 100) AS INTEGER) ...   -- 1999 cents
 The fix is replayed on three datasets, ten checks each, and must pass SonarQube's gate. The best
 possible verdict is `passed_with_candidate`: a candidate, waiting for a person.
 
-S1 is recorded on the public site because the hosted server does not have Tirion.
+On the public site this is a real repair and a real gate, and takes about two minutes.
 
 ## S2: corrupt backup
 

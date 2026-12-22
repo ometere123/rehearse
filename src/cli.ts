@@ -6,10 +6,10 @@ import { parseArgs } from 'node:util';
 import { generateFixture } from './reference/fixtures.ts';
 import { SpecError, validateSpec, specHash } from './domain/spec.ts';
 import { openJournal } from './journal/journal.ts';
-import { startRun, resumeRun } from './runner/run.ts';
 import { BlockedError } from './ops/operation.ts';
 import { exportRun } from './evidence/export.ts';
 import { verifyBundle } from './evidence/verify.ts';
+import { priceDiscrepancy } from './report/discrepancy.ts';
 import { createRunReport, renderRunReport } from './report/report.ts';
 import type { CheckResult } from './verify/oracle.ts';
 import { confinePath, PathError, resolveInside } from './sandbox/paths.ts';
@@ -140,6 +140,7 @@ function runFacts(runId: string, home: string) {
     const candidatePath = resolveInside(runDir, 'artifacts', 'candidate.sql');
     const report = createRunReport({ run, spec, events, operations, checks, quality,
       ...(existsSync(candidatePath) ? { candidate: readFileSync(candidatePath, 'utf8') } : {}),
+      discrepancy: priceDiscrepancy(runDir),
       spendUsdMicros: journal.totalSpendUsdMicros({ runId }),
     });
     return { run, events, operations, checkpoints, report };
@@ -183,6 +184,7 @@ async function execute(command: string, positionals: string[], values: CliOption
     const inputDir = mkdtempSync(join(home, 'inputs', `${scenario}-`));
     try {
       const fixture = generateFixture({ seed: seedValue(values), scenarioId: scenario, dir: inputDir, referenceClock });
+      const { startRun } = await import('./runner/run.ts');
       const result = await startRun({ spec: fixture.spec, groundTruth: fixture.groundTruth,
         dirs: { home, backupPath: fixture.backupPath }, mode: values.mode === 'live' ? 'live' : 'local',
         recipePath: resolve(packageRoot, 'fixtures/recipes/orders-v1-to-v2.defective.sql'),
@@ -200,6 +202,7 @@ async function execute(command: string, positionals: string[], values: CliOption
       try { originalMode = journal.getRun(runId)?.mode; } finally { journal.close(); }
       if (!originalMode) throw new MissingRunError(`Unknown run: ${runId}`);
       const mode = values.mode ?? (originalMode === 'live' ? 'live' : 'local');
+      const { resumeRun } = await import('./runner/run.ts');
       const result = await resumeRun(runId, { dirs: { home }, mode });
       return { data: result, code: result.status === 'passed' ? 0 : result.status === 'failed' ? 1 : result.status === 'blocked' ? 3 : 4 };
     }

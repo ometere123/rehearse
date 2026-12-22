@@ -17,7 +17,8 @@
     "LICENSE"
   ],
   "dependencies": {
-    "@future-agi/omega-core": "1.9.0"
+    "@future-agi/omega-core": "1.9.0",
+    "@sonar/scan": "5.1.0"
   },
   "devDependencies": {
     "typescript": "6.0.3",
@@ -25,10 +26,10 @@
     "eslint": "^10",
     "@eslint/js": "^10",
     "typescript-eslint": "^8.77.0",
-    "@sonar/scan": "5.1.0",
     "playwright": "1.63.0"
   },
   "scripts": {
+    "postinstall": "node scripts/install-live-repair.mjs",
     "start": "node src/cli.ts serve",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint .",

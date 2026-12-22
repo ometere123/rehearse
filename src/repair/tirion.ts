@@ -16,7 +16,15 @@ interface TirionOptions { budget: BudgetMeter; model: string; tirionBin?: string
 interface ChildResult { stdout: string; stderr: string; code: number | null; timedOut: boolean; stdoutTooLarge: boolean }
 const MAX_STDOUT_BYTES = 8 * 1024 * 1024;
 const SAFE_ENV = ['PATH', 'OPENAI_API_KEY', 'NODE_USE_ENV_PROXY', 'HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY', 'http_proxy', 'https_proxy', 'no_proxy', 'SSL_CERT_FILE', 'NODE_EXTRA_CA_CERTS'];
-const COST_LIMIT_MICROS = 100_000;
+const DEFAULT_COST_CAP_USD = 0.1;
+/** The repair agent can read and edit files in its workspace. It gets no shell, network or browser tool. */
+export const REPAIR_TOOLS = ['read_slice', 'list_dir', 'grep', 'glob', 'apply_patch', 'write_file', 'diff_context', 'resolve_edit_failure'];
+
+export function repairCostCapUsd(env: NodeJS.ProcessEnv = process.env): number {
+  const cap = Number(env.REHEARSE_REPAIR_CAP_USD ?? DEFAULT_COST_CAP_USD);
+  if (!Number.isFinite(cap) || cap <= 0 || cap > DEFAULT_COST_CAP_USD) throw new Error('REHEARSE_REPAIR_CAP_USD must be above 0 and at most 0.10');
+  return cap;
+}
 
 function childEnvironment(root: string): NodeJS.ProcessEnv {
   const result: NodeJS.ProcessEnv = {};
@@ -78,7 +86,7 @@ function schemaWithSamples(backupPath: string): string {
 function taskText(checks: CheckResult[], recipeExecutionError?: string): string {
   const failures = checks.filter((check) => check.outcome === 'fail').map((check) => `- ${check.checkId}`).join('\n') || '- None';
   const error = recipeExecutionError ? `\nRecipe execution error:\n${recipeExecutionError.slice(0, 1000).replaceAll('<', '&lt;')}\n` : '';
-  return `Repair the migration in recipe.sql. Read SCHEMA.md for the source and target schema.\n\nExecution contract:\n${RECIPE_CONTRACT}\n\nConstraints:\n- Change only recipe.sql.\n- Use SQL statements permitted by the repository's recipe policy.\n- Preserve all source business data while migrating schema v1 to v2.\n- Convert money exactly to integer cents without changing historical values.\n- Do not assume or request expected counts, digests, or hidden ground truth.\n- Return a completed result only after validating your change.\n\nFailed check ids:\n${failures}\n${error}`;
+  return `Repair the migration in recipe.sql. Read SCHEMA.md for the source and target schema.\n\nExecution contract:\n${RECIPE_CONTRACT}\n\nConstraints:\n- Change only recipe.sql.\n- Use SQL statements permitted by the repository's recipe policy.\n- Preserve all source business data while migrating schema v1 to v2.\n- Convert money exactly to integer cents without changing historical values.\n- Do not assume or request expected counts, digests, or hidden ground truth.\n- You have file tools only, no shell. Re-read your change against SCHEMA.md before you finish.\n\nFailed check ids:\n${failures}\n${error}`;
 }
 
 export function redactedTail(text: string): string {
@@ -106,6 +114,8 @@ export function createTirionRepair(options: TirionOptions) {
       let root: string | undefined;
       try {
         options.budget.ensureCanSpend({ model: options.model, inputTokens: 8_000, outputTokens: 2_000 });
+        const capUsd = repairCostCapUsd();
+        const capMicros = Math.round(capUsd * 1_000_000);
         const original = input.recipeSql;
         const inputRevision = sha256(original);
         root = await mkdtemp(join(tmpdir(), 'rehearse-tirion-'));
@@ -115,7 +125,7 @@ export function createTirionRepair(options: TirionOptions) {
         await writeFile(join(repo, 'recipe.sql'), original, { mode: 0o600 });
         await writeFile(join(repo, 'SCHEMA.md'), schemaWithSamples(resolve(input.runDir, 'backup', 'backup.db')), { mode: 0o600 });
         await writeFile(join(repo, 'TASK.md'), taskText(input.checks, input.recipeExecutionError), { mode: 0o600 });
-        const config = `[provider_profiles.openai]\nservice = "openai"\nauthentication = { primary = { source = "environment", name = "OPENAI_API_KEY" } }\n\n[roles]\nbuild = "openai/${options.model}"\nplan = "openai/${options.model}"\nutility = "openai/${options.model}"\n\n[limits]\nsession_cost_cap_usd = 0.10\n\n[routing]\nenabled = false\n\n[telemetry]\nenabled = false\n`;
+        const config = `[provider_profiles.openai]\nservice = "openai"\nauthentication = { primary = { source = "environment", name = "OPENAI_API_KEY" } }\n\n[roles]\nbuild = "openai/${options.model}"\nplan = "openai/${options.model}"\nutility = "openai/${options.model}"\n\n[limits]\nsession_cost_cap_usd = ${capUsd}\n\n[routing]\nenabled = false\n\n[telemetry]\nenabled = false\n`;
         await writeFile(join(home, 'config', 'user-settings.toml'), config, { mode: 0o600 });
         await chmod(join(home, 'config', 'user-settings.toml'), 0o600);
         await git(repo, ['init', '-q']); await git(repo, ['add', 'recipe.sql', 'SCHEMA.md', 'TASK.md']);
@@ -124,17 +134,18 @@ export function createTirionRepair(options: TirionOptions) {
         if (!bin.startsWith('/')) throw new Error('tirionBin must be an absolute path');
         const timeoutMs = options.timeoutMs ?? 240_000;
         const run = await spawnCaptured(bin, ['--prompt', '@TASK.md', '--cd', repo, '--build-base-model', options.model,
-          '--reasoning-effort', 'low', '--access', 'workspace', '--no-subagents', '--no-memory-auto-save',
+          '--reasoning-effort', 'low', '--access', 'workspace', '--prompt-permission-mode', 'fail-on-ask', '--shell-sandbox', 'required',
+          ...REPAIR_TOOLS.flatMap((name) => ['--allow-tool', name]), '--no-subagents', '--no-memory-auto-save',
           '--max-model-requests', '14', '--timeout', String(Math.ceil(timeoutMs / 1000)), '--format', 'result-json'], repo,
         childEnvironment(home), timeoutMs);
         if (run.stdoutTooLarge) {
-          options.budget.recordCost(input.runId, 'tirion', options.model, COST_LIMIT_MICROS);
+          options.budget.recordCost(input.runId, 'tirion', options.model, capMicros);
           throw new Error('Tirion stdout exceeded the 8 MB limit');
         }
         const parsed = parsedUsage(run.stdout);
-        const costUsd = parsed.costUsd ?? 0.10;
+        const costUsd = parsed.costUsd ?? capUsd;
         options.budget.recordCost(input.runId, 'tirion', options.model,
-          parsed.costUsd === undefined ? COST_LIMIT_MICROS : Math.max(0, Math.round(costUsd * 1_000_000)));
+          parsed.costUsd === undefined ? capMicros : Math.max(0, Math.round(costUsd * 1_000_000)));
         const status = await spawnCaptured('/usr/bin/git', ['status', '--porcelain', '--untracked-files=all'], repo, { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: repo }, 15_000);
         const changedPaths = status.stdout.split(/\r?\n/).filter(Boolean).map((line) => line.slice(3)).filter(Boolean).sort(compareCodeUnits);
         const candidate = await readFile(join(repo, 'recipe.sql'), 'utf8');

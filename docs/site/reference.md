@@ -25,6 +25,7 @@ Run each one as `node src/cli.ts <command>`.
 | `REHEARSE_BUDGET_USD` | Spend cap, always on. Default `0.50` |
 | `TIRION_BIN` | Path to Tirion, for S1 |
 | `SONAR_TOKEN`, `SONAR_ORGANIZATION` | The gate on a repair, for S1 |
+| `REHEARSE_REPAIR_CAP_USD` | Lower Tirion's $0.10 limit per repair |
 | `REHEARSE_PUBLIC` | `1` closes custom input and the operator route |
 | `REHEARSE_KV_URL` | Counter store for public live runs |
 | `REHEARSE_ALLOWED_ROOT` | One more folder that file paths may use |
@@ -36,7 +37,7 @@ Run each one as `node src/cli.ts <command>`.
 |---|---|
 | `GET /healthz` | Health |
 | `GET /api/judge/live` | Live availability, usage and limits |
-| `POST /api/judge/live` | Start S0, S2 or S3 live |
+| `POST /api/judge/live` | Start S0, S1, S2 or S3 live |
 | `GET /api/judge/live/<runId>` | Progress of a live run |
 | `POST /api/judge/verify` | Verify a recorded bundle |
 | `POST /api/judge/tamper` | Change a copy, then verify it |

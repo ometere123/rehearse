@@ -16,11 +16,14 @@ or star anything on their behalf.
 ## Where things stand (2026-12-22)
 
 - Done: the 6.5 h night shift (`runs/night-shift-01`), pull-the-plug, the 48-row ledger, the docs site
-  (`docs/site/*.md`, served at `/docs`) and the public "Run it live" button for S0, S2 and S3.
+  (`docs/site/*.md`, served at `/docs`) and the public "Run it live" button for S0 to S3.
 - Public site: Render service `rehearse-judge` (free, auto-deploy off),
   <https://rehearse-judge.onrender.com>. Redeploy by hand after a green gate.
-- The live button needs `OPENAI_API_KEY`, which the owner adds in Render. Its run and spend counters are
-  in the free Render Key Value `rehearse-live-quota`, reached through `REHEARSE_KV_URL`.
+- The live buttons need `OPENAI_API_KEY`; S1 also needs `SONAR_TOKEN`. The owner adds both in Render. With them,
+  `scripts/install-live-repair.mjs` (npm postinstall, hosted server only) fetches the pinned Tirion and warms
+  the scanner. S1 was measured at 462 MB peak and 114 s inside 512 MB and 0.15 CPU. Its run and spend counters are
+  in the free Render Key Value
+  `rehearse-live-quota`, reached through `REHEARSE_KV_URL`.
 - Videos: `docs/video`. The tooling that renders them is outside this repository.
 - Gate: `NODE_USE_ENV_PROXY=1 node scripts/sonar-issues.mjs out.md` lists failing conditions. Fix with a
   Tirion brief.

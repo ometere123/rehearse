@@ -5,6 +5,7 @@ import { validateSpec, specHash } from '../domain/spec.ts';
 import { openJournal } from '../journal/journal.ts';
 import { deriveVerdict, type CheckResult } from '../verify/oracle.ts';
 import { confinePath, resolveInside } from '../sandbox/paths.ts';
+import { priceDiscrepancy } from '../report/discrepancy.ts';
 import { createRunReport, renderRunReport } from '../report/report.ts';
 import { redact, scanForSecrets } from './redact.ts';
 
@@ -90,7 +91,7 @@ export function exportRun(runId: string, outDir: string, home: string): void {
     stage = mkdtempSync(join(dirname(out), `.${basename(out)}-`));
 
     const report = createRunReport({
-      run, spec, checks, events, operations, quality, candidate,
+      run, spec, checks, events, operations, quality, candidate, discrepancy: priceDiscrepancy(runDir),
       spendUsdMicros: journal.totalSpendUsdMicros({ runId }),
     });
     const rendered = renderRunReport(report);

@@ -12,12 +12,15 @@ interface SonarOptions {
 }
 interface ProcessResult { code: number | null; timedOut: boolean; stderr: string }
 const ENV_NAMES = ['PATH', 'HOME', 'HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY', 'http_proxy', 'https_proxy', 'no_proxy', 'SSL_CERT_FILE', 'NODE_EXTRA_CA_CERTS', 'JAVA_TOOL_OPTIONS'];
+// One small SQL file needs little Java memory. A bounded heap lets the real gate run on a 512 MB host.
+const SCANNER_JVM = '-Xmx96m -Xss512k -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=32m -XX:MaxMetaspaceSize=128m';
 const TERMINAL_CE = new Set(['SUCCESS', 'FAILED', 'CANCELED']);
 const delay = (ms: number) => new Promise((resolveDelay) => setTimeout(resolveDelay, ms));
 
 function scannerEnv(home: string, token: string): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { HOME: home, SONAR_USER_HOME: home, NODE_USE_ENV_PROXY: '1', SONAR_TOKEN: token };
   for (const name of ENV_NAMES) if (name !== 'HOME' && process.env[name] !== undefined) env[name] = process.env[name];
+  env.JAVA_TOOL_OPTIONS = [process.env.JAVA_TOOL_OPTIONS, SCANNER_JVM].filter(Boolean).join(' ');
   return env;
 }
 

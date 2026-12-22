@@ -7,6 +7,7 @@ export const LIVE_RUN_CAP_MICROS = 10_000;
 export const DAILY_RUN_LIMIT = 25;
 export const DAILY_SPEND_CAP_MICROS = 50_000;
 export const LIFETIME_SPEND_CAP_MICROS = 250_000;
+export const PUBLIC_LIVE_SINCE = '2026-12-22';
 const DAY_SECONDS = 86_400;
 
 interface QuotaData { day: string; runs: number; todayMicros: number; lifetimeMicros: number }
@@ -19,6 +20,12 @@ function reservationRefusal(runs: number, todayMicros: number, lifetimeMicros: n
   return undefined;
 }
 
+export function assumedAfterLoss(now: Date): { lifetimeMicros: number; todayMicros: number } {
+  const since = Date.parse(`${PUBLIC_LIVE_SINCE}T00:00:00.000Z`);
+  const current = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const days = Math.max(0, Math.floor((current - since) / (DAY_SECONDS * 1000)) + 1);
+  return { lifetimeMicros: Math.min(LIFETIME_SPEND_CAP_MICROS, days * DAILY_SPEND_CAP_MICROS), todayMicros: DAILY_SPEND_CAP_MICROS };
+}
 function dayKey(): string { return new Date().toISOString().slice(0, 10); }
 function defaults(): QuotaData { return { day: dayKey(), runs: 0, todayMicros: 0, lifetimeMicros: 0 }; }
 function parseData(value: unknown): QuotaData {
@@ -117,6 +124,15 @@ class CounterStore {
       this.redis = parsed;
     } else if (env.RENDER) throw new Error('Persistent public quota store is required');
   }
+  private async recoverIfLost(prefix: string): Promise<void> {
+    if (!this.redis) return;
+    const existing = await redisCommand(this.redis, ['GET', 'lifetime']);
+    if (existing !== null) return;
+    const assumed = assumedAfterLoss(new Date());
+    await redisCommand(this.redis, ['SET', `${prefix}:today`, String(assumed.todayMicros), 'NX']);
+    await redisCommand(this.redis, ['EXPIRE', `${prefix}:today`, String(DAY_SECONDS * 2)]);
+    await redisCommand(this.redis, ['SET', 'lifetime', String(assumed.lifetimeMicros), 'NX']);
+  }
   private async command(key: string, operation: 'GET' | 'INCRBY', amount = 0): Promise<number> {
     if (this.redis) {
       const value = await redisCommand(this.redis, operation === 'GET' ? ['GET', key] : ['INCRBY', key, String(amount)]);
@@ -150,11 +166,13 @@ class CounterStore {
   }
   async status(): Promise<QuotaStatus> {
     const prefix = dayKey();
+    await this.recoverIfLost(prefix);
     const [runs, today, lifetime] = await Promise.all([this.command(`${prefix}:runs`, 'GET'), this.command(`${prefix}:today`, 'GET'), this.command('lifetime', 'GET')]);
     return { runsToday: runs, dailyRunLimit: DAILY_RUN_LIMIT, spendTodayUsd: today / 1_000_000, dailySpendUsd: DAILY_SPEND_CAP_MICROS / 1_000_000, lifetimeUsedUsd: lifetime / 1_000_000, lifetimeSpendCapUsd: LIFETIME_SPEND_CAP_MICROS / 1_000_000 };
   }
   async reserve(): Promise<string> {
     const prefix = dayKey();
+    await this.recoverIfLost(prefix);
     const runs = await this.add(`${prefix}:runs`, 1);
     const today = await this.add(`${prefix}:today`, LIVE_RUN_CAP_MICROS);
     const lifetime = await this.add('lifetime', LIVE_RUN_CAP_MICROS);

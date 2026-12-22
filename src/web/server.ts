@@ -11,7 +11,9 @@ import { reportView } from './views/report.ts';
 import { judgeView, type JudgeBundle } from './views/judge.ts';
 import { DOCS_CSS, DOCS_JS, docsView } from './views/docs.ts';
 import { LIVE_JS } from './live-client.ts';
-import { executePublicLiveRun, publicLiveRunStatus, type LiveScenario } from './live.ts';
+import { executePublicLiveRun, LIVE_SCENARIOS, publicLiveRunStatus, type LiveScenario } from './live.ts';
+import { priceDiscrepancy } from '../report/discrepancy.ts';
+import { liveRepairReady, REPAIR_UNAVAILABLE } from './live-repair.ts';
 import { killShiftChildren } from '../shift/shift.ts';
 import { DAILY_RUN_LIMIT, DAILY_SPEND_CAP_MICROS, LIFETIME_SPEND_CAP_MICROS, LIVE_RUN_CAP_MICROS, PublicQuota, QuotaRefusal, type QuotaStatus } from './quota.ts';
 import { spawn } from 'node:child_process';
@@ -25,7 +27,7 @@ import { confinePath } from '../sandbox/paths.ts';
 import { generateFixture } from '../reference/fixtures.ts';
 import { compareCodeUnits, digestJson } from '../domain/canonical.ts';
 import { specHash as hashSpec } from '../domain/spec.ts';
-import { resumeRun, startRun } from '../runner/run.ts';
+import type { startRun } from '../runner/run.ts';
 import { verifyBundle, type VerifyResult } from '../evidence/verify.ts';
 import { redact, scanForSecrets } from '../evidence/redact.ts';
 import { createRunReport, renderRunReport, type ReportDocument } from '../report/report.ts';
@@ -226,7 +228,7 @@ function getRunFacts(home: string, runId: string): RunFacts | undefined {
     let candidate: string | undefined;
     try { if (!lstatSync(candidatePath).isSymbolicLink()) candidate = readFileSync(candidatePath, 'utf8'); } catch { /* Candidate artifact is optional. */ }
     const generatedReport = createRunReport({ run, spec, events, operations, checks, quality,
-      ...(candidate !== undefined ? { candidate } : {}), spendUsdMicros });
+      ...(candidate !== undefined ? { candidate } : {}), discrepancy: priceDiscrepancy(runDir), spendUsdMicros });
     const report = !TERMINAL.has(run.status) && !run.verdict
       ? { ...generatedReport, verdict: 'pending', headline: `${run.status.toUpperCase()} — pending` }
       : generatedReport;
@@ -657,6 +659,7 @@ async function interruptedRun(input: Parameters<typeof startRun>[0], home: strin
   if (timedOut || signal !== 'SIGKILL' || !existsSync(join(home, 'runs', runId, 'fault-fired'))) {
     throw new Error('Interrupted rehearsal did not reach the fault hook');
   }
+  const { resumeRun } = await import('../runner/run.ts');
   await resumeRun(runId, { dirs: { home }, mode: 'local' });
 }
 
@@ -669,7 +672,7 @@ async function launch(request: RunRequest, home: string, runId: string, judgeRun
     const spec = setObjectives(fixture.spec, request);
     const input = { runId, spec, groundTruth: fixture.groundTruth, dirs: { home, backupPath: fixture.backupPath }, mode: request.mode };
     if (judgeRun && request.scenario === 'S3') await interruptedRun(input, home, runId);
-    else await startRun(input);
+    else await (await import('../runner/run.ts')).startRun(input);
   } finally { rmSync(temp, { recursive: true, force: true }); }
 }
 function reportDownload(response: ServerResponse, report: ReportDocument, format: 'json' | 'md'): void {
@@ -843,9 +846,10 @@ export async function startWebServer(options: WebOptions = {}): Promise<WebServe
         let payload: unknown;
         try { payload = await readBody(request); } catch (error) { errorJson(response, 400, error instanceof Error ? error.message : 'Invalid live request'); return; }
         const record = asRecord(payload);
-        if (!record || Object.keys(record).length !== 1 || !['S0', 'S2', 'S3'].includes(String(record.scenario))) { errorJson(response, 400, 'Body must contain only scenario S0, S2 or S3'); return; }
+        if (!record || Object.keys(record).length !== 1 || !LIVE_SCENARIOS.some((known) => known === record.scenario)) { errorJson(response, 400, 'Body must contain only scenario S0, S1, S2 or S3'); return; }
         if (!quota || quotaUnavailable) { errorJson(response, 503, 'Live quota store is unavailable.'); return; }
         if (!options.localLiveTestMode && !environment.OPENAI_API_KEY) { errorJson(response, 503, 'Live runs are not switched on yet'); return; }
+        if (record.scenario === 'S1' && !options.localLiveTestMode && !liveRepairReady(home, environment)) { errorJson(response, 503, REPAIR_UNAVAILABLE); return; }
         let quotaDay: string;
         try { quotaDay = await quota.reserve(); }
         catch (error) {
@@ -949,7 +953,7 @@ export async function startWebServer(options: WebOptions = {}): Promise<WebServe
       const switchedOn = options.localLiveTestMode === true || Boolean(environment.OPENAI_API_KEY);
       const available = storeReady && switchedOn && !capReason && !liveBusy;
       const reason = liveUnavailableReason(storeReady, switchedOn, capReason, liveBusy, true, null);
-      sendJson(response, 200, { available, reason, runsUsedToday: usage.runsToday, runsLimitToday: usage.dailyRunLimit,
+      sendJson(response, 200, { available, reason, repairReady: options.localLiveTestMode === true || liveRepairReady(home, environment), runsUsedToday: usage.runsToday, runsLimitToday: usage.dailyRunLimit,
         spendTodayUsd: usage.spendTodayUsd, spendDailyCapUsd: usage.dailySpendUsd, spendLifetimeUsd: usage.lifetimeUsedUsd,
         spendLifetimeCapUsd: usage.lifetimeSpendCapUsd, busy: liveBusy });
       return;

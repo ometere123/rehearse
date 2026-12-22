@@ -61,7 +61,7 @@ Status values: **PASS** (verified, evidence named), **PENDING** (in progress), *
 | A recipe can exit cleanly, serve health, and still corrupt money values | actual (synthetic data) | `live-s1-repair`: `data_digest` and `order_total_invariant` fail on the original recipe |
 | Tirion proposed the fix and SonarQube passed that exact change | actual | `live-s1-repair/patches/candidate.diff`, `quality.json` |
 | A killed run resumes without repeating an effect | actual | `runs/pull-the-plug-02` |
-| Public judge site runs S0, S2 and S3 live | actual (synthetic data) | `src/web/live.ts`, `test/live.test.ts`; capped in `src/web/quota.ts` |
+| Public judge site runs S0 to S3 live | actual (synthetic data) | `src/web/live.ts`, `test/live.test.ts`; capped in `src/web/quota.ts` |
 | Public judge site sandbox rehearsals | fixture | local deterministic mode, scripted model, no paid calls |
 | Recorded bundles shown on the site | replay | verified from disk; not re-executed |
 | RTO and RPO | actual on synthetic fixtures | not a production benchmark |

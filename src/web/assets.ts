@@ -134,7 +134,7 @@ tbody tr:hover { background:var(--soft); }
 .judge-intro { margin-top:-1rem; color:var(--muted); }
 .live-showcase { background:var(--panel); border-radius:20px; padding:32px; margin:24px 0 40px; box-shadow:0 12px 32px -12px rgba(16,24,40,.16); }
 .live-showcase h2 { margin-top:0; font-size:28px; }
-.live-cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; }
+.live-cards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }
 .live-card { display:flex; flex-direction:column; align-items:flex-start; background:var(--soft); border:1px solid var(--line); border-radius:16px; padding:22px; min-width:0; margin:0; box-shadow:none; }
 .live-card-id { margin:0; color:var(--accent); font-size:.8rem; font-weight:800; letter-spacing:.08em; }
 .live-card h3 { margin:.25rem 0; font-size:1.2rem; }
@@ -168,11 +168,21 @@ tbody tr:hover { background:var(--soft); }
 .live-figure strong,.live-figure span { display:block; }
 .live-figure span { font-size:.8rem; }
 .live-reporter-note { color:var(--ink); }
+.live-price { font-size:1.35rem; color:var(--ink); }
+.live-price strong { color:var(--failed); }
+.live-diff { background:var(--panel); border-radius:10px; padding:12px; overflow-x:auto; font-size:.8rem; }
+.live-diff code { display:block; white-space:pre; background:none; }
+.live-added { color:var(--pass); }
+.live-removed { color:var(--failed); }
+.live-approval { font-weight:700; }
 .evidence-receipt { background:#fff; color:#17212b; }
 .evidence-receipt table { table-layout:fixed; }
 .evidence-receipt th { width:34%; text-transform:none; color:#536174; white-space:normal; }
 .evidence-receipt td { overflow-wrap:anywhere; }
 .report-markdown,.report-markdown code { overflow-wrap:anywhere; }
+.report-markdown .docs-table { overflow-x:auto; }
+.report-markdown td { min-width:0; word-break:break-word; }
+.report-markdown>p:first-child { font-size:1.35rem; line-height:1.45; }
 .receipt-limitation { margin-bottom:0; color:#536174; }
 @media(max-width:760px){.live-cards{grid-template-columns:1fr}.live-timelines{grid-template-columns:1fr}.live-figures{grid-template-columns:repeat(2,minmax(0,1fr))}.live-showcase{padding:20px}}
 @media(max-width:640px){.evidence-receipt table,.evidence-receipt tbody,.evidence-receipt tr,.evidence-receipt th,.evidence-receipt td{display:table-cell}.evidence-receipt table{display:table}.evidence-receipt tbody{display:table-row-group}.evidence-receipt tr{display:table-row}.evidence-receipt th,.evidence-receipt td{padding:8px 6px}.evidence-receipt th{width:36%}.evidence-receipt td:before{content:none}}
