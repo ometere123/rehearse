@@ -29,6 +29,7 @@
     "playwright": "1.63.0"
   },
   "scripts": {
+    "start": "node src/cli.ts serve",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint .",
     "test": "node --test \"test/**/*.test.ts\"",

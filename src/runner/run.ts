@@ -220,13 +220,13 @@ export async function waitForExpiredLease(journalPath: string, runId: string): P
   if (delay > 0) await new Promise<void>((resolveWait) => setTimeout(resolveWait, delay));
 }
 
-export async function startRun(input: { spec: RecoverySpec; groundTruth: unknown; dirs: RunDirs; mode: 'local' | 'live'; ports?: RunPorts; recipePath?: string }): Promise<RunResult> {
+export async function startRun(input: { spec: RecoverySpec; groundTruth: unknown; dirs: RunDirs; mode: 'local' | 'live'; ports?: RunPorts; recipePath?: string; runId?: string }): Promise<RunResult> {
   const mode = input.mode ?? 'local';
   if (mode === 'live' && !process.env.OPENAI_API_KEY) throw new BlockedError('Live mode requires OPENAI_API_KEY');
   if (mode === 'live' && process.env.HTTPS_PROXY) process.env.NODE_USE_ENV_PROXY ??= '1';
   const spec = validateSpec(input.spec);
   const dirs = dirsFrom(input.dirs);
-  const runId = randomUUID();
+  const runId = input.runId ?? randomUUID();
   const runs = join(dirs.home, 'runs');
   mkdirSync(runs, { recursive: true, mode: 0o700 });
   const runDir = resolveInside(runs, runId);
