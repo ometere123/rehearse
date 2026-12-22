@@ -1,0 +1,11 @@
+# package smoke, revision 441786e3d00a904f2070d047df533e71eb972437, 2026-12-22T05:31:52Z
+build exit=0
+npm notice filename: rehearse-0.1.0.tgz
+npm notice package size: 99.4 kB
+npm notice total files: 95
+rehearse-0.1.0.tgz
+install exit=0
+version 0.1.0
+start passed 17fd40c8-3cf1-415c-8c26-8866eb1f6787
+export exit=0
+verify {"ok":true,"verdict":"passed","problems":[]}
