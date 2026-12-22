@@ -1,0 +1,12 @@
+{
+  "shiftId": "night-shift-01",
+  "launchedAt": "2026-12-22T04:03:47+00:00",
+  "revision": "6b6a635d543dab3351409a0f4f38d8fdb280c6c0",
+  "command": "node src/cli.ts shift --hours 6.5 --interval-min 5 --mode live --out runs/night-shift-01 --id night-shift-01 --publish-dir /home/user/rehearse/runs/night-shift-01",
+  "pid": 9156,
+  "node": "v22.24.0",
+  "platform": "Linux-6.18.44-fc-v4990-x86_64-with-glibc2.39",
+  "workingCopy": "detached git worktree of the revision (not modified during the run)",
+  "qualityGate": "SonarQube Cloud Sonar way OK for this revision; CI run 50968181689 success",
+  "supervisorInterventions": "none planned; the supervising coding agent only reads logs and copies them into the repository"
+}

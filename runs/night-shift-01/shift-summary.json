@@ -1,0 +1,18 @@
+{
+  "startedAt": "2026-12-22T04:03:45.518Z",
+  "endedAt": "2026-12-22T04:03:56.022Z",
+  "consecutiveSeconds": 10,
+  "segments": 1,
+  "cyclesByStatus": {
+    "passed": 1
+  },
+  "falsePasses": 0,
+  "unverifiedPasses": 0,
+  "duplicateCommittedEffects": 0,
+  "unauthorizedOperations": 0,
+  "humanInterventions": 0,
+  "stopped": null,
+  "modelCalls": 6,
+  "tirionSessions": 0,
+  "cost": 0.000313
+}

@@ -1,0 +1,32 @@
+{
+  "id": "night-shift-01",
+  "startedAt": "2026-12-22T04:03:45.518Z",
+  "segmentStartedAt": "2026-12-22T04:03:45.521Z",
+  "segment": 1,
+  "cycles": [
+    {
+      "index": 1,
+      "scenario": "S0",
+      "runId": "9dbc5e6f-8e1e-4a46-b382-6a785d1c4a4e",
+      "status": "passed",
+      "verdict": "passed",
+      "checksPassed": 10,
+      "checksTotal": 10,
+      "resumed": false,
+      "duplicateEffects": 0,
+      "modelCalls": 6,
+      "tirionSessions": 0,
+      "cost": 0.000313,
+      "asExpected": true,
+      "falsePass": false,
+      "unverifiedPass": false,
+      "unauthorizedOperations": 0,
+      "deterministic": false,
+      "startedAt": "2026-12-22T04:03:45.522Z",
+      "endedAt": "2026-12-22T04:03:55.876Z",
+      "durationMs": 10354
+    }
+  ],
+  "nextCycle": 2,
+  "gaps": []
+}

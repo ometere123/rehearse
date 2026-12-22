@@ -1,0 +1,49 @@
+{
+  "id": "night-shift-01",
+  "startedAt": "2026-12-22T04:03:45.518Z",
+  "segment": 1,
+  "consecutiveSeconds": 10,
+  "cycles": [
+    {
+      "index": 1,
+      "scenario": "S0",
+      "runId": "9dbc5e6f-8e1e-4a46-b382-6a785d1c4a4e",
+      "status": "passed",
+      "verdict": "passed",
+      "checksPassed": 10,
+      "checksTotal": 10,
+      "resumed": false,
+      "duplicateEffects": 0,
+      "modelCalls": 6,
+      "tirionSessions": 0,
+      "cost": 0.000313,
+      "asExpected": true,
+      "falsePass": false,
+      "unverifiedPass": false,
+      "unauthorizedOperations": 0,
+      "deterministic": false,
+      "startedAt": "2026-12-22T04:03:45.522Z",
+      "endedAt": "2026-12-22T04:03:55.876Z",
+      "durationMs": 10354
+    }
+  ],
+  "summary": {
+    "startedAt": "2026-12-22T04:03:45.518Z",
+    "endedAt": "2026-12-22T04:03:56.022Z",
+    "consecutiveSeconds": 10,
+    "segments": 1,
+    "cyclesByStatus": {
+      "passed": 1
+    },
+    "falsePasses": 0,
+    "unverifiedPasses": 0,
+    "duplicateCommittedEffects": 0,
+    "unauthorizedOperations": 0,
+    "humanInterventions": 0,
+    "stopped": null,
+    "modelCalls": 6,
+    "tirionSessions": 0,
+    "cost": 0.000313
+  },
+  "gaps": []
+}
