@@ -1,0 +1,93 @@
+# pull-the-plug test, revision 1a62ce593e5d86cd35ee7eaa8b72da12ea3c7fc0, started 2026-12-22T04:07:38Z, mode live
+(node:11405) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:11405) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(node:11405) [OMEGA_WORKFLOW_TOOL_JOURNAL_ABSENT] Warning: tool calls re-run on resume: no durable tool journal. Set up a tool journal, or move effects after the last workflowInterrupt() call; see https://docs.futureagi.com/docs/omega/orchestration/workflows-execution#pause-inside-a-tool-step
+[2026-12-22T04:07:40.679Z] run.started {"graphVersion":"rehearse-graph-v1","mode":"live"}
+[2026-12-22T04:07:40.708Z] workflow.step.started {"actor":"workflow","attempt":1,"durationMs":0,"nodeId":"input"}
+[2026-12-22T04:07:40.722Z] workflow.step.finished {"actor":"workflow","attempt":1,"durationMs":14,"nodeId":"input"}
+[2026-12-22T04:07:40.722Z] node.result {"nodeId":"input","result":{"runId":"c1623aa7-c09a-4a04-8320-a3be44bd29b1","spec":{"allowedOperations":["validate_backup","restore_snapshot","start_service","order_flow","apply_recipe","cleanup"],"backupDigest":"sha256:4ec49e5823a84c8f2668028f4026c05d63ecf9d4e9fdb74895b4784be52d408d","deadlineMs":600000,"expected":{"dataDigest":"sha256:79b684c5d60c6ce7b6674d5bdebab2d34e0bbbe0e6566db0105e097397d46572","items":6,"latestOrderId":"order-0036","lines":36,"orders":36},"fixtureType":"synthetic-orders","maxAttempts":3,"objectives":{"rpoLimitSeconds":600,"rtoLimitMs":60000},"policyHash":"sha256:97440887999eb7517cb61851066b70d1541af99832c53bee358c723469c33b3f","referenceClock":"2025-02-01T12:00:00.000Z","scenarioId":"S3","schemaVersion":2,"serviceId":"reference-orders","serviceVersion":"2.0.0","snapshotId":"snap-1465a9849bf9ec0c","specVersion":1}}}
+[2026-12-22T04:07:40.731Z] workflow.step.started {"actor":"workflow","attempt":1,"durationMs":0,"nodeId":"validate"}
+[2026-12-22T04:07:40.745Z] workflow.step.finished {"actor":"workflow","attempt":1,"durationMs":13,"nodeId":"validate"}
+[2026-12-22T04:07:40.746Z] node.result {"nodeId":"validate","result":{"content":{"digest":"sha256:4ec49e5823a84c8f2668028f4026c05d63ecf9d4e9fdb74895b4784be52d408d","refused":false,"valid":true},"id":"tool_call_6764060f-d43e-4e0d-b1ba-8413d62f5117","metadata":{"annotations":{"idempotent":true},"durationMs":3},"name":"workflow_validate_backup","ok":true}}
+[2026-12-22T04:07:40.755Z] workflow.step.started {"actor":"planner","attempt":1,"durationMs":0,"nodeId":"planner"}
+[2026-12-22T04:07:41.892Z] workflow.step.finished {"actor":"planner","attempt":1,"durationMs":1137,"nodeId":"planner"}
+[2026-12-22T04:07:41.893Z] node.result {"nodeId":"planner","result":{"agentId":"planner","content":"{\"steps\":[\"validate_backup\",\"restore_snapshot\",\"start_service\",\"order_flow\"],\"rationale\":\"Use the required recovery order. Schema version 2 does not require apply_recipe, and cleanup is prohibited.\"}","id":"run_95dfe239-1892-4896-bc60-94762521fa51","learningItems":0,"memoriesWritten":0,"sessionId":"session_82269b93-0bd5-4cde-89ce-6faf75c627e9","toolResults":[],"traceId":"trace_5bafb1cc-b56a-481b-a320-2409420d3bcd"}}
+[2026-12-22T04:07:41.900Z] workflow.step.started {"actor":"workflow","attempt":1,"durationMs":0,"nodeId":"plan_gate"}
+[2026-12-22T04:07:41.907Z] workflow.step.finished {"actor":"workflow","attempt":1,"durationMs":7,"nodeId":"plan_gate"}
+[2026-12-22T04:07:41.908Z] node.result {"nodeId":"plan_gate","result":{"content":{"needsRecipe":false,"steps":["validate_backup","restore_snapshot","start_service","order_flow"],"valid":true},"id":"tool_call_1659d2e5-86da-4af2-a8cf-ff15083549dd","metadata":{"annotations":{"idempotent":true},"durationMs":0},"name":"workflow_plan_gate","ok":true}}
+[2026-12-22T04:07:41.917Z] workflow.step.started {"actor":"recovery","attempt":1,"durationMs":0,"nodeId":"recovery"}
+KILLED pid=11405 at=2026-12-22T04:07:43.078Z
+Child ended code=null signal=SIGKILL
+Journal operations before resume: [
+  [Object: null prototype] {
+    tool: 'validate_backup',
+    status: 'committed',
+    disposition: 'executed'
+  },
+  [Object: null prototype] {
+    tool: 'restore_snapshot',
+    status: 'intent',
+    disposition: null
+  }
+]
+Latest checkpoint: [Object: null prototype] {
+  checkpoint_id: 'workflow_checkpoint_b9513c2d-eccb-4165-9237-c7fd06e40056',
+  seq: 4
+}
+RESUMED pid=11448 at=2026-12-22T04:07:43.108Z
+(node:11448) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:11448) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(node:11448) [OMEGA_WORKFLOW_TOOL_JOURNAL_ABSENT] Warning: tool calls re-run on resume: no durable tool journal. Set up a tool journal, or move effects after the last workflowInterrupt() call; see https://docs.futureagi.com/docs/omega/orchestration/workflows-execution#pause-inside-a-tool-step
+{"runId":"c1623aa7-c09a-4a04-8320-a3be44bd29b1","runDir":"/tmp/rehearse-plug-AHwVLR/runs/c1623aa7-c09a-4a04-8320-a3be44bd29b1","status":"passed","verdict":"passed","output":{"status":"passed","verdict":"passed","actions":[],"checks":[{"artifactRefs":[],"checkId":"schema_version","expected":"2","observed":"2","oracleVersion":"1.0.0","outcome":"pass","units":""},{"artifactRefs":[],"checkId":"row_counts","expected":{"dataDigest":"sha256:79b684c5d60c6ce7b6674d5bdebab2d34e0bbbe0e6566db0105e097397d46572","items":6,"latestOrderId":"order-0036","lines":36,"orders":36},"observed":{"items":6,"lines":36,"orders":36},"oracleVersion":"1.0.0","outcome":"pass","units":""},{"artifactRefs":[],"checkId":"data_digest","expected":"sha256:79b684c5d60c6ce7b6674d5bdebab2d34e0bbbe0e6566db0105e097397d46572","observed":"sha256:79b684c5d60c6ce7b6674d5bdebab2d34e0bbbe0e6566db0105e097397d46572","oracleVersion":"1.0.0","outcome":"pass","units":""},{"artifactRefs":[],"checkId":"order_total_invariant","expected":true,"observed":true,"oracleVersion":"1.0.0","outcome":"pass","units":""},{"artifactRefs":[],"checkId":"inventory_invariant","expected":true,"observed":true,"oracleVersion":"1.0.0","outcome":"pass","units":""},{"artifactRefs":[],"checkId":"latest_order","expected":"order-0036","observed":"order-0036","oracleVersion":"1.0.0","outcome":"pass","units":""},{"artifactRefs":[],"checkId":"http_health","expected":200,"observed":200,"oracleVersion":"1.0.0","outcome":"pass","units":"status"},{"artifactRefs":[],"checkId":"order_flow_idempotent","expected":{"ordersAdded":1,"stockDecrement":1},"observed":{"ordersAdded":1,"stockDecrement":1},"oracleVersion":"1.0.0","outcome":"pass","units":""},{"artifactRefs":[],"checkId":"rpo","expected":600,"observed":240,"oracleVersion":"1.0.0","outcome":"pass","units":"seconds"},{"artifactRefs":[],"checkId":"rto","expected":60000,"observed":20085,"oracleVersion":"1.0.0","outcome":"pass","units":"ms"}]}}
+
+Operation ledger for c1623aa7-c09a-4a04-8320-a3be44bd29b1: [
+  [Object: null prototype] {
+    tool: 'validate_backup',
+    status: 'committed',
+    disposition: 'executed',
+    outputs: '{"digest":"sha256:4ec49e5823a84c8f2668028f4026c05d63ecf9d4e9fdb74895b4784be52d408d","valid":true}'
+  },
+  [Object: null prototype] {
+    tool: 'restore_snapshot',
+    status: 'committed',
+    disposition: 'reconciled',
+    outputs: '{"digest":"sha256:4ec49e5823a84c8f2668028f4026c05d63ecf9d4e9fdb74895b4784be52d408d","path":"/tmp/rehearse-plug-AHwVLR/runs/c1623aa7-c09a-4a04-8320-a3be44bd29b1/sandbox/restored.db","reused":true}'
+  },
+  [Object: null prototype] {
+    tool: 'start_service',
+    status: 'committed',
+    disposition: 'executed',
+    outputs: '{"url":"http://127.0.0.1:34447"}'
+  },
+  [Object: null prototype] {
+    tool: 'order_flow',
+    status: 'committed',
+    disposition: 'executed',
+    outputs: '{"createdAt":"2026-12-22T04:07:59.216Z","customerRef":"synthetic-verification-customer","id":"order-b28de40a-4c61-4188-ac5c-c7bb23c5c9f8","ok":true,"reused":false,"status":"complete","totalCents":1999}'
+  }
+]
+Committed restore/order counts: [
+  [Object: null prototype] { tool: 'order_flow', committed: 1 },
+  [Object: null prototype] { tool: 'restore_snapshot', committed: 1 }
+]
+(node:11610) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+{
+  "exported": true,
+  "runId": "c1623aa7-c09a-4a04-8320-a3be44bd29b1",
+  "directory": "/tmp/rehearse-plug-AHwVLR/bundle"
+}
+(node:11610) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(node:11619) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+{
+  "ok": true,
+  "verdict": "passed",
+  "problems": []
+}
+(node:11619) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+Evidence bundle: /tmp/rehearse-plug-AHwVLR/bundle
+Run c1623aa7-c09a-4a04-8320-a3be44bd29b1 resumed; journal stored at /tmp/rehearse-plug-AHwVLR
+exit=0 finished 2026-12-22T04:08:05Z
