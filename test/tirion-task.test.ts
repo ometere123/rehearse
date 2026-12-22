@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { budgetStatus, parseResult, parseResultIfValid, redactText } from '../scripts/tirion-task.mjs';
+import { budgetStatus, changedFiles, parseResult, parseResultIfValid, redactText } from '../scripts/tirion-task.mjs';
 
 test('budget checks existing spend and the proposed cap', () => {
   assert.deepEqual(budgetStatus('{"costUsd":0.4}\n', 0.3, 1), {
@@ -8,6 +8,12 @@ test('budget checks existing spend and the proposed cap', () => {
   });
   assert.equal(budgetStatus('{"costUsd":0.8}', 0.3, 1).allowed, false);
   assert.equal(budgetStatus('{"costUsd":null}', 0.1, 1).allowed, false);
+});
+
+test('changed file reporting compares content hashes, including previously untracked files', () => {
+  const before = new Map([['tracked.ts', 'old-hash'], ['new.ts', 'same-hash']]);
+  const after = new Map([['tracked.ts', 'new-hash'], ['new.ts', 'same-hash'], ['added.ts', 'hash']]);
+  assert.deepEqual(changedFiles(before, after), ['tracked.ts', 'added.ts']);
 });
 
 test('redaction removes values of KEY and TOKEN environment variables', () => {

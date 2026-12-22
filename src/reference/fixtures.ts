@@ -61,8 +61,10 @@ export function generateFixture(input: FixtureInput): GeneratedFixture {
   const sourcePath = resolveInside(input.dir, 'source.db');
   const schemaVersion: 1 | 2 = input.scenarioId === 'S1' ? 1 : 2;
   const backedUpOrders = 36;
+  const backupLagSeconds = 30 + (input.seed >>> 0) % 571;
+  const sourceClock = new Date(Date.parse(input.referenceClock) + backupLagSeconds * 1000).toISOString();
   createDatabase(backupPath, schemaVersion, input.referenceClock, input.seed, backedUpOrders);
-  createDatabase(sourcePath, 2, input.referenceClock, input.seed, 40);
+  createDatabase(sourcePath, 2, sourceClock, input.seed, 40);
   const backupDb = new DatabaseSync(backupPath);
   let data;
   try { data = readBusinessData(backupDb); } finally { backupDb.close(); }

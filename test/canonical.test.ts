@@ -10,6 +10,10 @@ test('canonical JSON sorts keys recursively and omits undefined object propertie
   assert.equal(canonicalJson(sparse), '[null,1]');
 });
 
+test('canonical JSON sorts keys by UTF-16 code units, independent of locale', () => {
+  assert.equal(canonicalJson({ ä: 1, _: 2, B: 3, a: 4 }), '{"B":3,"_":2,"a":4,"ä":1}');
+});
+
 test('canonical JSON rejects unsupported values and cycles', () => {
   for (const value of [undefined, () => 1, Number.NaN, Infinity, 1n, Symbol('x'), [undefined]]) {
     assert.throws(() => canonicalJson(value), TypeError);

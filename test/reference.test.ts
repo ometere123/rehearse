@@ -31,6 +31,16 @@ function migrate(dbPath: string, recipe: string): void {
   assert.deepEqual(applied, { ok: true, exitStatus: 0 });
 }
 
+test('backup lag is deterministic, bounded, and differs across seeds', () => {
+  const first = generateFixture({ seed: 2, scenarioId: 'S0', dir: join(folder(), 'first'), referenceClock: clock });
+  const second = generateFixture({ seed: 3, scenarioId: 'S0', dir: join(folder(), 'second'), referenceClock: clock });
+  const lag = (fixture: ReturnType<typeof generateFixture>) =>
+    (Date.parse(fixture.groundTruth.sourceLatestCreatedAt) - Date.parse(fixture.groundTruth.latestCreatedAt)) / 1000;
+  assert.ok(lag(first) >= 30 && lag(first) <= 600);
+  assert.ok(lag(second) >= 30 && lag(second) <= 600);
+  assert.notEqual(lag(first), lag(second));
+});
+
 test('restore is verified, idempotent, and never changes backup bytes', () => {
   const dir = folder();
   const fixture = generateFixture({ seed: 2, scenarioId: 'S0', dir: join(dir, 'run'), referenceClock: clock });

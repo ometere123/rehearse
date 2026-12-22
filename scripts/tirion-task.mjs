@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -62,10 +63,23 @@ function option(args, name, fallback) {
   const index = args.indexOf(name);
   return index < 0 ? fallback : args[index + 1];
 }
-function changedPaths(before, after) {
-  const previous = new Set(before.split(/\r?\n/).filter(Boolean).map((line) => line.slice(3)));
-  return [...new Set(after.split(/\r?\n/).filter(Boolean)
-    .map((line) => line.slice(3)).filter((path) => !previous.has(path)))];
+export function changedFiles(before, after) {
+  return [...new Set([...before.keys(), ...after.keys()])]
+    .filter((path) => before.get(path) !== after.get(path));
+}
+async function snapshotFiles() {
+  const listed = await runGit(['ls-files', '-m', '-o', '--exclude-standard', '-z']);
+  const paths = listed.split('\0').filter((path) => path && !path.startsWith(`evidence${process.platform === 'win32' ? '\\\\' : '/'}`));
+  const snapshot = new Map();
+  for (const path of paths) {
+    try {
+      snapshot.set(path, createHash('sha256').update(await readFile(path)).digest('hex'));
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+      snapshot.set(path, null);
+    }
+  }
+  return snapshot;
 }
 function subprocessEnv() {
   const env = { ...process.env };
@@ -76,7 +90,8 @@ function subprocessEnv() {
 }
 function runTirion(args, env) {
   return new Promise((resolve, reject) => {
-    const child = spawn('tirion', args, { env, stdio: ['inherit', 'pipe', 'pipe'] });
+    const tirionBin = env.TIRION_BIN || join(homedir(), '.local/bin/tirion');
+    const child = spawn(tirionBin, args, { env, stdio: ['inherit', 'pipe', 'pipe'] });
     let stdout = '';
     let stderr = '';
     child.stdout.setEncoding('utf8');
@@ -108,7 +123,7 @@ async function main(args) {
     return;
   }
   const briefBytes = await readFile(brief);
-  const before = await runGitStatus();
+  const before = await snapshotFiles();
   const commandArgs = [
     '--prompt', `@${brief}`, '--build-base-model', model,
     '--reasoning-effort', effort, '--mode', mode, '--access', 'workspace',
@@ -121,7 +136,7 @@ async function main(args) {
   const parsed = parseResultIfValid(run.stdout);
   let after = before;
   try {
-    after = await runGitStatus();
+    after = await snapshotFiles();
   } catch (error) {
     console.error(`Unable to read changed files: ${error.message}`);
   }
@@ -136,7 +151,7 @@ async function main(args) {
     model, effort, mode, sessionId: parsed?.sessionId ?? null, outcome: parsed?.outcome ?? 'unknown',
     inputTokens: parsed?.inputTokens ?? null, cachedInputTokens: parsed?.cachedInputTokens ?? null,
     outputTokens: parsed?.outputTokens ?? null, costUsd: parsed?.costUsd ?? null, durationMs,
-    changedFiles: changedPaths(before, after),
+    changedFiles: changedFiles(before, after),
   };
   await appendFile(ledgerPath, `${JSON.stringify(entry)}\n`);
   console.log(`${entry.sessionId ?? 'unknown session'}: ${entry.outcome}; $${entry.costUsd ?? 'unknown'}; ${entry.changedFiles.length} changed file(s)`);
@@ -145,16 +160,17 @@ async function main(args) {
     process.exitCode = 1;
   }
 }
-async function runGitStatus() {
+async function runGit(args) {
   return new Promise((resolve, reject) => {
-    const child = spawn('git', ['status', '--porcelain'], {
+    const gitBin = process.env.REHEARSE_GIT_BIN || '/usr/bin/git';
+    const child = spawn(gitBin, args, {
       env: subprocessEnv(), stdio: ['ignore', 'pipe', 'inherit'],
     });
     let output = '';
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', (chunk) => { output += chunk; });
     child.once('error', reject);
-    child.once('close', (code) => code === 0 ? resolve(output) : reject(new Error('git status failed')));
+    child.once('close', (code) => code === 0 ? resolve(output) : reject(new Error('git command failed')));
   });
 }
 

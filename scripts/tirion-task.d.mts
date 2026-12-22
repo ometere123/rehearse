@@ -16,3 +16,4 @@ export function parseResult(text: string): {
   result: Record<string, unknown>;
 };
 export function parseResultIfValid(text: string): ReturnType<typeof parseResult> | null;
+export function changedFiles(before: Map<string, string | null>, after: Map<string, string | null>): string[];

@@ -1,5 +1,11 @@
 import { createHash } from 'node:crypto';
 
+function compareCodeUnits(left: string, right: string): number {
+  if (left < right) return -1;
+  if (left > right) return 1;
+  return 0;
+}
+
 function encode(value: unknown, ancestors: Set<object>): string {
   if (value === null) return 'null';
   if (typeof value === 'string' || typeof value === 'boolean') return JSON.stringify(value);
@@ -22,7 +28,7 @@ function encode(value: unknown, ancestors: Set<object>): string {
       }
       return `[${items.join(',')}]`;
     }
-    const fields = Object.keys(value).sort().flatMap((key) => {
+    const fields = Object.keys(value).sort(compareCodeUnits).flatMap((key) => {
       const field = (value as Record<string, unknown>)[key];
       if (field === undefined) return [];
       return [`${JSON.stringify(key)}:${encode(field, ancestors)}`];
