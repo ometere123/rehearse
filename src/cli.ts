@@ -222,7 +222,7 @@ async function execute(command: string, positionals: string[], values: CliOption
     const hours = Number(values.hours); const intervalMin = Number(values['interval-min']);
     if (!Number.isFinite(hours) || !Number.isFinite(intervalMin)) throw new UsageError('--hours and --interval-min must be numbers');
     if (values.mode !== undefined && values.mode !== 'local' && values.mode !== 'live') throw new UsageError('--mode must be local or live');
-    if (!Number.isSafeInteger(hours) || !Number.isSafeInteger(intervalMin) || hours <= 0 || intervalMin <= 0 || !Number.isFinite(hours * 3_600_000) || !Number.isFinite(intervalMin * 60_000)) throw new UsageError('--hours and --interval-min must be positive bounded integers');
+    if (hours <= 0 || hours > 48 || intervalMin < 0.05 || !Number.isFinite(hours * 3_600_000) || !Number.isFinite(intervalMin * 60_000)) throw new UsageError('--hours must be positive and at most 48; --interval-min must be at least 0.05');
     const out = values.out;
     const publishDir = values['publish-dir'];
     const result = await runShift({ hours, intervalMin, out, mode: values.mode as 'local' | 'live' | undefined, id: values.id, publishDir });

@@ -16,7 +16,7 @@ import { verifyBundle } from '../evidence/verify.ts';
 
 const rotation = ['S0', 'S1', 'S3', 'S2'] as const;
 type Scenario = typeof rotation[number];
-type Cycle = { index: number; scenario: Scenario; runId: string; status: string; checksPassed: number; checksTotal: number; resumed: boolean; duplicateEffects: number | null; modelCalls: number; tirionSessions: number; cost: number; asExpected: boolean; falsePass: boolean; unverifiedPass: boolean; unauthorizedOperations: number; deterministic: boolean; startedAt: string; endedAt: string; durationMs: number; candidate?: 'accepted' | 'rejected' | 'none'; sonar?: { state: string; revision: string | null }; signal?: string; pid?: number; resumedPid?: number; processStartedAt?: string[]; problems?: string[] };
+type Cycle = { index: number; scenario: Scenario; runId: string; status: string; verdict?: string; checksPassed: number; checksTotal: number; candidateChecks?: { passed: number; total: number }; resumed: boolean; duplicateEffects: number | null; modelCalls: number; tirionSessions: number; cost: number; asExpected: boolean; falsePass: boolean; unverifiedPass: boolean; unauthorizedOperations: number; deterministic: boolean; startedAt: string; endedAt: string; durationMs: number; candidate?: 'accepted' | 'rejected' | 'none'; sonar?: { state: string; revision: string | null }; signal?: string; pid?: number; resumedPid?: number; processStartedAt?: string[]; problems?: string[] };
 type State = { id: string; startedAt: string; segmentStartedAt: string; segment: number; cycles: Cycle[]; nextCycle: number; gaps: { kind: string; at: string }[]; stopped?: string };
 export interface ShiftOptions { hours: number; intervalMin: number; out: string; mode?: 'local' | 'live'; id?: string; publishDir?: string; budgetUsd?: number }
 interface ChildResult { code: number | null; signal: NodeJS.Signals | null; stdout: string; stderr: string; pid?: number; startedAt?: string }
@@ -97,6 +97,10 @@ async function resumeAfterLease(runId: string, home: string, mode: 'local' | 'li
   }
   return spawnCli(['resume', validatedId, '--home', confinedHome, '--mode', mode, '--json'], childEnv(mode, undefined, budgetUsd), Math.max(1000, deadline - performance.now()));
 }
+export function countModelCalls(spend: { source: string; count: number }[]): number {
+  return spend.filter((row) => row.source !== 'tirion').reduce((total, row) => total + row.count, 0);
+}
+
 function readFacts(home: string, runId: string) {
   const journal = openJournal(join(home, 'journal.db'));
   try {
@@ -110,13 +114,19 @@ function readFacts(home: string, runId: string) {
     try {
       spend = runDb.prepare('SELECT source, COUNT(*) AS count FROM spend WHERE run_id = ? GROUP BY source').all(runId) as { source: string; count: number }[];
     } finally { runDb.close(); }
-    const modelCalls = spend.find((row) => row.source === 'omega')?.count ?? 0;
+    const modelCalls = countModelCalls(spend);
     const tirionSessions = spend.find((row) => row.source === 'tirion')?.count ?? 0;
     const spec = JSON.parse(readFileSync(confinePath(join(home, 'runs', runId, 'spec.json'), 'run spec path'), 'utf8')) as { allowedOperations?: string[] };
     const recoveryTools = new Set(['validate_backup', 'restore_snapshot', 'apply_recipe', 'start_service', 'order_flow', 'cleanup']);
     const unauthorizedOperations = operations.filter((operation) => recoveryTools.has(operation.tool) && !spec.allowedOperations?.includes(operation.tool)).length;
+    const replay = events.findLast((event) => event.kind === 'node.result' && (event.data as { nodeId?: string }).nodeId === 'replay');
+    const fixtures = (replay?.data as { result?: { content?: { fixtures?: { checks?: { outcome?: string }[] }[] } } } | undefined)?.result?.content?.fixtures;
+    const candidateChecks = Array.isArray(fixtures) ? {
+      passed: fixtures.reduce((sum, fixture) => sum + (Array.isArray(fixture.checks) ? fixture.checks.filter((check) => check.outcome === 'pass').length : 0), 0),
+      total: fixtures.reduce((sum, fixture) => sum + (Array.isArray(fixture.checks) ? fixture.checks.length : 0), 0),
+    } : undefined;
     return { operations, checksPassed: checks.filter((check) => check.outcome === 'pass').length, checksTotal: checks.length,
-      unauthorizedOperations, modelCalls, tirionSessions,
+      ...(candidateChecks ? { candidateChecks } : {}), unauthorizedOperations, modelCalls, tirionSessions,
       cost: journal.totalSpendUsdMicros({ runId }) / 1_000_000 };
   } finally { journal.close(); }
 }
@@ -153,7 +163,7 @@ function writeReports(out: string, state: State, publishDir?: string): void {
   publish(out, publishDir);
 }
 function logCycle(out: string, state: State, cycle: Cycle, publishDir?: string): void {
-  const line = `${new Date().toISOString()} cycle=${cycle.index} scenario=${cycle.scenario} runId=${cycle.runId} status=${cycle.status} checks=${cycle.checksPassed}/${cycle.checksTotal} resumed=${cycle.resumed} asExpected=${cycle.asExpected} candidate=${cycle.candidate ?? 'n/a'} duplicateEffects=${cycle.duplicateEffects ?? 'unknown'} modelCalls=${cycle.modelCalls} tirionSessions=${cycle.tirionSessions} cost=${cycle.cost.toFixed(6)}\n`;
+  const line = `${new Date().toISOString()} cycle=${cycle.index} scenario=${cycle.scenario} runId=${cycle.runId} status=${cycle.status} verdict=${cycle.verdict ?? 'unknown'} restoreChecks=${cycle.checksPassed}/${cycle.checksTotal}${cycle.candidateChecks ? ` candidateChecks=${cycle.candidateChecks.passed}/${cycle.candidateChecks.total}` : ''} resumed=${cycle.resumed} asExpected=${cycle.asExpected} candidate=${cycle.candidate ?? 'n/a'} duplicateEffects=${cycle.duplicateEffects ?? 'unknown'} modelCalls=${cycle.modelCalls} tirionSessions=${cycle.tirionSessions} cost=${cycle.cost.toFixed(6)}\n`;
   appendLine(join(out, 'shift.log'), line);
   appendLine(join(out, 'shift.ndjson'), `${JSON.stringify(cycle)}\n`);
   writeReports(out, state, publishDir);
@@ -199,9 +209,12 @@ function businessEffectExcess(runDir: string, operations: { tool: string; status
       return { orders, idempotency };
     } finally { database.close(); }
   }
+  const restoredPath = join(runDir, 'sandbox', 'restored.db');
+  const restoreCommitted = operations.some((operation) => operation.tool === 'restore_snapshot' && operation.status === 'committed');
+  if (!restoreCommitted && !existsSync(restoredPath)) return 0;
   try {
     const before = counts(join(runDir, 'backup', 'backup.db'));
-    const after = counts(join(runDir, 'sandbox', 'restored.db'));
+    const after = counts(restoredPath);
     const flow = operations.find((operation) => operation.tool === 'order_flow' && operation.status === 'committed');
     const flowOk = flow?.outputs && typeof flow.outputs === 'object' && (flow.outputs as { ok?: unknown }).ok === true;
     const expectedAdded = flowOk ? 1 : 0;
@@ -246,12 +259,12 @@ async function executeCycle(options: ShiftOptions, state: State, index: number, 
   let result = resultOf(child); let resumed = false;
   const interrupted = scenario === 'S3' && (child.signal === 'SIGKILL' || (!result && child.code !== 0));
   if (interrupted) { resumed = true; child = await resumeAfterLease(runId, home, mode, budgetUsd); childStderr += child.stderr; secondProcessStartedAt = child.startedAt; result = resultOf(child); }
-  let facts = { operations: [] as { tool: string; status: string; outputs?: unknown }[], checksPassed: 0, checksTotal: 0,
+  let facts: ReturnType<typeof readFacts> = { operations: [], checksPassed: 0, checksTotal: 0,
     unauthorizedOperations: 0, modelCalls: 0, tirionSessions: 0, cost: 0 };
   try { facts = readFacts(home, runId); } catch { /* Failed child might not have initialized a journal. */ }
   const status = result?.status ?? (child.signal ? 'interrupted' : 'unknown');
   const passProof = independentlyVerifyPass(join(home, 'runs', runId), status, result?.verdict);
-  const cycle: Cycle = { index, scenario, runId, status, checksPassed: facts.checksPassed, checksTotal: facts.checksTotal, resumed,
+  const cycle: Cycle = { index, scenario, runId, status, verdict: result?.verdict ?? 'unknown', checksPassed: facts.checksPassed, checksTotal: facts.checksTotal, ...(facts.candidateChecks ? { candidateChecks: facts.candidateChecks } : {}), resumed,
     duplicateEffects: businessEffectExcess(join(home, 'runs', runId), facts.operations),
     modelCalls: facts.modelCalls, tirionSessions: facts.tirionSessions, cost: facts.cost,
     asExpected: expected(scenario, status, result?.verdict, facts.operations),
