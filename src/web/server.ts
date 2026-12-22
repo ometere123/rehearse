@@ -56,6 +56,16 @@ function validRunId(value: string): boolean { return RUN_ID.test(value); }
 function asRecord(value: unknown): Record<string, unknown> | undefined {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
 }
+function loadTrustedReceipts(): Map<string, string> {
+  const path = resolve(dirname(fileURLToPath(import.meta.url)), '../../evidence/recorded/trusted-receipts.json');
+  try {
+    const value = asRecord(JSON.parse(readFileSync(path, 'utf8')) as unknown);
+    if (!value) return new Map();
+    const entries = Object.entries(value);
+    if (entries.some(([runId, digest]) => !validRunId(runId) || typeof digest !== 'string' || !/^sha256:[0-9a-f]{64}$/.test(digest))) return new Map();
+    return new Map(entries as Array<[string, string]>);
+  } catch { return new Map(); }
+}
 function bearer(request: IncomingMessage): string | undefined {
   const header = request.headers.authorization;
   return typeof header === 'string' && header.startsWith('Bearer ') ? header.slice(7) : undefined;
@@ -115,6 +125,42 @@ function runFromRow(row: Row): RunRecord {
     status: String(row.status) as RunRecord['status'], verdict: row.verdict === null ? null : String(row.verdict),
     createdAt: String(row.created_at), updatedAt: String(row.updated_at), endedAt: row.ended_at === null ? null : String(row.ended_at),
   };
+}
+function removeStaleWebInputs(home: string): void {
+  const inputs = join(home, 'inputs');
+  try {
+    const rootStat = lstatSync(inputs);
+    if (rootStat.isSymbolicLink() || !rootStat.isDirectory()) return;
+    for (const name of readdirSync(inputs)) {
+      if (!name.startsWith('web-')) continue;
+      const path = join(inputs, name);
+      try {
+        const stat = lstatSync(path);
+        if (!stat.isSymbolicLink() && stat.isDirectory() && Date.now() - stat.mtimeMs > 3_600_000) {
+          rmSync(path, { recursive: true, force: true });
+        }
+      } catch { continue; }
+    }
+  } catch { return; }
+}
+function sandboxRunCount(home: string): number | undefined {
+  const root = join(home, 'runs');
+  if (!existsSync(root)) return 0;
+  try {
+    const rootStat = lstatSync(root);
+    if (rootStat.isSymbolicLink() || !rootStat.isDirectory()) return undefined;
+    let count = 0;
+    for (const name of readdirSync(root)) {
+      if (!validRunId(name)) continue;
+      const path = join(root, name);
+      try {
+        const stat = lstatSync(path);
+        if (stat.isSymbolicLink()) return undefined;
+        if (stat.isDirectory()) count += 1;
+      } catch { return undefined; }
+    }
+    return count;
+  } catch { return undefined; }
 }
 function liveRunDirectories(home: string): Map<string, string> {
   const map = new Map<string, string>();
@@ -542,6 +588,10 @@ function reportDownload(response: ServerResponse, report: ReportDocument, format
 }
 function apiRun(response: ServerResponse, facts: RunFacts): void { sendJson(response, 200, { run: facts.run, eventCount: facts.events.length, operationCount: facts.operations.length, checkpointCount: facts.checkpoints.length }); }
 function bundleReceipt(bundle: Bundle): Record<string, unknown> | undefined { return parseJsonFile(join(bundle.path, 'receipt.json')); }
+function comparePublishedDigest(bundle: Bundle, expected: string): 'match' | 'mismatch' {
+  const receipt = bundleReceipt(bundle);
+  return receipt && digestJson(receipt) === expected ? 'match' : 'mismatch';
+}
 function artifactPath(bundle: Bundle, name: string): string | undefined {
   const list = Array.isArray(bundle.manifest.artifacts) ? bundle.manifest.artifacts : [];
   const paths = new Map<string, string>();
@@ -560,6 +610,8 @@ export async function startWebServer(options: WebOptions = {}): Promise<WebServe
   const environment = options.env ?? process.env;
   const publicMode = options.public === true || environment.REHEARSE_PUBLIC === '1';
   const home = confinePath(options.home ?? '.rehearse', 'home directory');
+  removeStaleWebInputs(home);
+  const publishedReceipts = loadTrustedReceipts();
   const evidence = options.evidence !== undefined
     ? [confinePath(options.evidence, 'evidence directory')]
     : [
@@ -569,6 +621,7 @@ export async function startWebServer(options: WebOptions = {}): Promise<WebServe
   const concurrency = new Set<string>();
   const launchFailures = new Set<string>();
   let lastJudgeRun = 0;
+  const verifyRequestTimes: number[] = [];
   const server = createServer((request, response) => {
     response.setHeader('content-security-policy', "default-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
     response.setHeader('x-content-type-options', 'nosniff'); response.setHeader('x-frame-options', 'DENY'); response.setHeader('referrer-policy', 'no-referrer');
@@ -636,7 +689,17 @@ export async function startWebServer(options: WebOptions = {}): Promise<WebServe
     }
     html(response, 404, htmlError(404, 'Not found', 'The requested page does not exist.', pathname));
   }
+  function verificationRateLimited(): boolean {
+    const now = Date.now();
+    while (verifyRequestTimes.length > 0 && verifyRequestTimes[0]! <= now - 60_000) verifyRequestTimes.shift();
+    if (verifyRequestTimes.length >= 10) return true;
+    verifyRequestTimes.push(now);
+    return false;
+  }
   async function handlePost(request: IncomingMessage, response: ServerResponse, pathname: string): Promise<void> {
+    if (publicMode && (pathname === '/api/judge/verify' || pathname === '/api/judge/tamper') && verificationRateLimited()) {
+      errorJson(response, 429, 'Public evidence verification rate limit: try again later'); return;
+    }
     const operatorKey = environment.REHEARSE_OPERATOR_TOKEN;
     const supplied = bearer(request);
     const configuredReadKey = environment.REHEARSE_READ_KEY;
@@ -652,8 +715,10 @@ export async function startWebServer(options: WebOptions = {}): Promise<WebServe
       if (typeof runId !== 'string' || !validRunId(runId)) { errorJson(response, 400, 'Valid runId is required'); return; }
       const bundle = findBundle(evidence, runId);
       if (!bundle) { errorJson(response, 404, 'Unknown evidence bundle'); return; }
-      const verification = verifyBundle(bundle.path);
-      sendJson(response, 200, { ok: verification.ok, verdict: verification.verdict, problems: verification.problems }); return;
+      const published = publishedReceipts.get(runId);
+      const publishedDigest = published === undefined ? 'not published' : comparePublishedDigest(bundle, published);
+      const verification = verifyBundle(bundle.path, published === undefined ? {} : { receiptDigest: published });
+      sendJson(response, 200, { ok: verification.ok, verdict: verification.verdict, problems: verification.problems, publishedDigest }); return;
     }
     if (pathname === '/api/judge/tamper') {
       const payload = asRecord(await readBody(request));
@@ -688,11 +753,16 @@ export async function startWebServer(options: WebOptions = {}): Promise<WebServe
       const capability = readCapability(home, environment);
       if (!capability.writable || !capability.openAi || !capability.tirion || !capability.operatorConfigured) { errorJson(response, 503, `Live prerequisites unavailable: ${capability.reasons.join(' ')}`); return; }
     }
-    if (judgeRun && Date.now() - lastJudgeRun < 5000) { errorJson(response, 429, 'Judge sandbox rate limit: wait five seconds'); return; }
+    if ((judgeRun || publicMode) && Date.now() - lastJudgeRun < 5000) { errorJson(response, 429, 'Judge sandbox rate limit: wait five seconds'); return; }
     if (concurrency.size >= 2) { errorJson(response, 429, 'At most two runs may execute concurrently'); return; }
     try { mkdirSync(home, { recursive: true, mode: 0o700 }); accessSync(home, constants.W_OK | constants.X_OK); if (!statSync(home).isDirectory()) throw new Error(); }
     catch { errorJson(response, 503, 'Configured home is unavailable or not writable'); return; }
-    if (judgeRun) lastJudgeRun = Date.now();
+    if (publicMode) {
+      const retained = sandboxRunCount(home);
+      if (retained === undefined) { errorJson(response, 503, 'Sandbox run retention state is unavailable'); return; }
+      if (retained + concurrency.size >= 50) { errorJson(response, 429, 'Sandbox run limit reached (50 retained runs)'); return; }
+    }
+    if (judgeRun || publicMode) lastJudgeRun = Date.now();
     const runId = randomUUID();
     concurrency.add(runId);
     sendJson(response, 202, { runId, status: 'accepted', mode: runRequest.mode === 'local' ? 'LOCAL DETERMINISTIC TEST' : 'LIVE' });

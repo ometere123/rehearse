@@ -32,7 +32,7 @@ Commands:
   resume <runId>                    Resume a checkpointed run
   report <runId>                    Render the morning report
   export <runId> --out dir          Export an evidence bundle
-  verify <dir> [--run-id x]         Verify an evidence bundle offline
+  verify <dir> [--run-id x] [--receipt-digest sha256:…]  Verify an evidence bundle offline
   shift --hours n --interval-min n --out dir [--mode live|local] [--id x]
   baseline --seeds n [--out dir]
   serve [--port n] [--host addr] [--public] [--home dir] [--evidence dir]
@@ -48,6 +48,7 @@ interface CliOptions {
   home?: string;
   json?: boolean;
   'run-id'?: string;
+  'receipt-digest'?: string;
   'spec-hash'?: string;
   revision?: string;
   id?: string;
@@ -68,7 +69,7 @@ function parseCommand(args: string[]): { command: string; positionals: string[];
     options: {
       scenario: { type: 'string' }, seed: { type: 'string' }, out: { type: 'string' },
       mode: { type: 'string' }, home: { type: 'string' }, json: { type: 'boolean' },
-      'run-id': { type: 'string' }, 'spec-hash': { type: 'string' }, revision: { type: 'string' },
+      'run-id': { type: 'string' }, 'receipt-digest': { type: 'string' }, 'spec-hash': { type: 'string' }, revision: { type: 'string' },
       id: { type: 'string' }, hours: { type: 'string' }, 'interval-min': { type: 'string' },
       'publish-dir': { type: 'string' }, seeds: { type: 'string' },
       port: { type: 'string' }, host: { type: 'string' }, evidence: { type: 'string' }, public: { type: 'boolean' },
@@ -216,7 +217,7 @@ async function execute(command: string, positionals: string[], values: CliOption
   }
   if (command === 'verify') {
     const dir = requireOne(positionals, 'verify');
-    const result = verifyBundle(dir, { runId: values['run-id'], specHash: values['spec-hash'], revision: values.revision });
+    const result = verifyBundle(dir, { runId: values['run-id'], receiptDigest: values['receipt-digest'], specHash: values['spec-hash'], revision: values.revision });
     return { data: result, code: result.ok ? 0 : 1 };
   }
   if (command === 'shift') {

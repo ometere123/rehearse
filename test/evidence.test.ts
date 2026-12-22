@@ -7,6 +7,7 @@ import { generateFixture } from '../src/reference/fixtures.ts';
 import { startRun } from '../src/runner/run.ts';
 import { exportRun } from '../src/evidence/export.ts';
 import { verifyBundle } from '../src/evidence/verify.ts';
+import { canonicalJson, digestJson, sha256 } from '../src/domain/canonical.ts';
 import { redact, redactEnvironmentValues, scanForSecrets } from '../src/evidence/redact.ts';
 import { renderShiftReport, type ReportDocument } from '../src/report/report.ts';
 
@@ -50,6 +51,59 @@ test('exported evidence is a valid offline bundle with expected identity', () =>
   const manifest = JSON.parse(readFileSync(join(bundleOne, 'manifest.json'), 'utf8')) as { artifacts: { path: string }[] };
   assert.ok(manifest.artifacts.some((entry) => entry.path === 'checks.json'));
   assert.ok(existsSync(join(bundleOne, 'receipt.json')));
+});
+
+test('independent receipt digest rejects an edited bundle after its internal hashes are refreshed', () => {
+  const receipt = JSON.parse(readFileSync(join(bundleOne, 'receipt.json'), 'utf8')) as unknown;
+  const trustedDigest = digestJson(receipt);
+  assert.equal(verifyBundle(bundleOne, { receiptDigest: trustedDigest }).ok, true);
+  const copy = join(root, 'fully-rehashed-copy');
+  cpSync(bundleOne, copy, { recursive: true });
+  const reportPath = join(copy, 'report.md');
+  writeFileSync(reportPath, `${readFileSync(reportPath, 'utf8')}\nEdited after export.\n`);
+  const manifestPath = join(copy, 'manifest.json');
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as { artifacts: Array<{ path: string; sha256: string; bytes: number }> };
+  const reportEntry = manifest.artifacts.find((entry) => entry.path === 'report.md');
+  assert.ok(reportEntry);
+  const reportBytes = readFileSync(reportPath);
+  reportEntry.sha256 = sha256(reportBytes);
+  reportEntry.bytes = reportBytes.byteLength;
+  const manifestBytes = Buffer.from(`${canonicalJson(manifest)}\n`);
+  writeFileSync(manifestPath, manifestBytes);
+  const changedReceipt = JSON.parse(readFileSync(join(copy, 'receipt.json'), 'utf8')) as Record<string, unknown>;
+  changedReceipt.manifestSha256 = sha256(manifestBytes);
+  writeFileSync(join(copy, 'receipt.json'), `${canonicalJson(changedReceipt)}\n`);
+  assert.equal(verifyBundle(copy).ok, true);
+  const rejected = verifyBundle(copy, { receiptDigest: trustedDigest });
+  assert.equal(rejected.ok, false);
+  assert.ok(rejected.problems.includes('canonical receipt digest does not match expected value'));
+});
+
+test('run status and verdict must agree with the re-derived bundle verdict', () => {
+  const copy = join(root, 'inconsistent-run-record');
+  cpSync(bundleOne, copy, { recursive: true });
+  const runPath = join(copy, 'run.json');
+  const wrapped = JSON.parse(readFileSync(runPath, 'utf8')) as { run: Record<string, unknown> };
+  wrapped.run.status = 'failed';
+  wrapped.run.verdict = 'failed';
+  writeFileSync(runPath, `${canonicalJson(wrapped)}\n`);
+  const manifestPath = join(copy, 'manifest.json');
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as { artifacts: Array<{ path: string; sha256: string; bytes: number }> };
+  const runEntry = manifest.artifacts.find((entry) => entry.path === 'run.json');
+  assert.ok(runEntry);
+  const runBytes = readFileSync(runPath);
+  runEntry.sha256 = sha256(runBytes);
+  runEntry.bytes = runBytes.byteLength;
+  const manifestBytes = Buffer.from(`${canonicalJson(manifest)}\n`);
+  writeFileSync(manifestPath, manifestBytes);
+  const receiptPath = join(copy, 'receipt.json');
+  const receipt = JSON.parse(readFileSync(receiptPath, 'utf8')) as Record<string, unknown>;
+  receipt.manifestSha256 = sha256(manifestBytes);
+  writeFileSync(receiptPath, `${canonicalJson(receipt)}\n`);
+  const result = verifyBundle(copy);
+  assert.equal(result.ok, false);
+  assert.ok(result.problems.includes('run status differs from the verdict re-derived from checks and quality evidence'));
+  assert.ok(result.problems.includes('run verdict differs from the verdict re-derived from checks and quality evidence'));
 });
 
 test('blocked S2 evidence re-derives its refusal verdict from failed validation effects', async () => {

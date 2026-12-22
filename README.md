@@ -114,8 +114,13 @@ node scripts/audit-shift.mjs <shiftDir>
 
 A bundle is a directory with a manifest of SHA-256 digests and a receipt. `verify` checks every
 digest offline, rejects extra, missing or altered files and wrong run ids, and re-derives the
-verdict from the recorded facts. Four live reference bundles are in
-[`evidence/recorded`](evidence/recorded). Hashes prove integrity, not independent truth.
+verdict from the recorded facts.
+
+Hashes only show that a bundle is consistent with itself: someone who edits results and recomputes
+every hash would pass. For the four live reference bundles in
+[`evidence/recorded`](evidence/recorded), the receipt digests are published in
+`trusted-receipts.json`; git history is the trust anchor. Check one with
+`node src/cli.ts verify <dir> --receipt-digest sha256:...`.
 
 ## Operations
 

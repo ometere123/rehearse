@@ -5,7 +5,7 @@ import { validateSpec, specHash as calculateSpecHash } from '../domain/spec.ts';
 import { deriveVerdict, type CheckResult } from '../verify/oracle.ts';
 import { confinePath } from '../sandbox/paths.ts';
 
-export interface VerifyExpectation { runId?: string; specHash?: string; revision?: string }
+export interface VerifyExpectation { runId?: string; specHash?: string; revision?: string; receiptDigest?: string }
 export interface VerifyResult { ok: boolean; verdict: string; problems: string[] }
 interface Manifest { bundleVersion: number; runId: string; specHash: string; mode: string; revision: string; graphVersion: string; artifacts: { path: string; sha256: string; bytes: number }[] }
 
@@ -108,6 +108,9 @@ export function verifyBundle(dir: string, expected: VerifyExpectation = {}): Ver
     if (manifest.specHash !== expected.specHash && expected.specHash !== undefined) problems.push('specHash does not match expected value');
     if (manifest.revision !== expected.revision && expected.revision !== undefined) problems.push('revision does not match expected value');
     if (!isRecord(receipt)) throw new Error('receipt structure is invalid');
+    if (expected.receiptDigest !== undefined && digestJson(receipt) !== expected.receiptDigest) {
+      problems.push('canonical receipt digest does not match expected value');
+    }
 
     const listed = new Set<string>();
     for (const entry of manifest.artifacts) {
@@ -203,6 +206,10 @@ export function verifyBundle(dir: string, expected: VerifyExpectation = {}): Ver
     const specId = isRecord(specValue) && typeof specValue.scenarioId === 'string' ? specValue.scenarioId : '';
     verdict = rederiveVerdict(checks, refused, quality, specId);
     if (receipt.verdict !== verdict) problems.push('receipt verdict differs from the verdict re-derived from checks and quality evidence');
+    const expectedStatus = verdict === 'passed_with_candidate' ? 'passed' : verdict;
+    if (runRecord.status !== expectedStatus) problems.push('run status differs from the verdict re-derived from checks and quality evidence');
+    const expectedRunVerdict = verdict === 'blocked' ? deriveVerdict(checks) : verdict;
+    if (runRecord.verdict !== expectedRunVerdict) problems.push('run verdict differs from the verdict re-derived from checks and quality evidence');
     if (receipt.runId !== manifest.runId || receipt.specHash !== manifest.specHash || receipt.revision !== manifest.revision || receipt.mode !== manifest.mode) {
       problems.push('receipt identity fields do not match manifest');
     }

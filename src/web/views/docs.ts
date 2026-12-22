@@ -27,8 +27,10 @@ rehearse shift --hours 1 --interval-min 10 --out &lt;dir&gt; --mode local</pre><
     choose arbitrary target paths. Unknown evidence is not success. Public mode is not authentication and does
     not replace deployment-level access controls.</p></section>
     <section><h2>Reproducibility and limitations</h2><p>Local fixtures use a seed and fixed reference clock.
-    Runs still record time-dependent measurements and journal events. Offline verification checks integrity and
-    consistency; hashes do not establish independent truth or prove production recovery.</p></section>
+    Runs still record time-dependent measurements and journal events. Hashes show integrity only; they do not
+    establish independent truth or prove production recovery. The published receipt digest in git history is the
+    trust anchor for recorded bundles; use <code>rehearse verify &lt;dir&gt; --receipt-digest sha256:…</code> to
+    compare against a digest obtained independently.</p></section>
     <section><h2>Tools</h2><p>Omega runs the workflow; Tirion can propose a narrow repair; SonarQube evaluates
     the candidate quality gate. Claude Code supervised development. Local deterministic rehearsals make no paid
     model calls; missing live-tool or gate results remain unknown.</p></section>`;

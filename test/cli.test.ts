@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { after, before, test } from 'node:test';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
+import { digestJson } from '../src/domain/canonical.ts';
 
 let root = '';
 let home = '';
@@ -50,6 +51,11 @@ test('fixture, status, report, export, verify and version commands are usable', 
   assert.equal(exported.status, 0, exported.stderr || exported.stdout);
   const verified = cli(['verify', bundle, '--run-id', passedRunId, '--json']);
   assert.equal(verified.status, 0, verified.stderr || verified.stdout);
+  const receipt = JSON.parse(readFileSync(join(bundle, 'receipt.json'), 'utf8')) as unknown;
+  const digestVerified = cli(['verify', bundle, '--receipt-digest', digestJson(receipt), '--json']);
+  assert.equal(digestVerified.status, 0, digestVerified.stderr || digestVerified.stdout);
+  const wrongDigest = cli(['verify', bundle, '--receipt-digest', `sha256:${'0'.repeat(64)}`, '--json']);
+  assert.equal(wrongDigest.status, 1);
   const rejected = cli(['verify', bundle, '--run-id', 'different-run', '--json']);
   assert.equal(rejected.status, 1);
   const missingResume = cli(['resume', 'missing-run', '--home', home, '--json']);

@@ -43,7 +43,7 @@ Status values: **PASS** (verified, evidence named), **PENDING** (in progress), *
 | R-36 | CLI validate, start, status, resume, report, verify | PASS | `cli.test.ts` |
 | R-37 | Tarball install works | PASS | `runs/package-smoke.log` |
 | R-38 | Receipt and digests verify offline | PASS | `evidence.test.ts`; `node src/cli.ts verify evidence/recorded/live-s1-repair` |
-| R-39 | Tampered or unrelated run rejected | PASS | `evidence.test.ts`; "Tamper a copy" on the judge page |
+| R-39 | Tampered or unrelated run rejected | PASS | `evidence.test.ts`; "Tamper a copy" on the judge page; full re-hash caught by the published receipt digest (`evidence/recorded/trusted-receipts.json`) |
 | R-40 | Unit, integration, crash-gap, adversarial tests | PASS | `test/` (`npm test`) |
 | R-41 | Baseline comparison with denominators and limits | PASS | `runs/baseline-01` |
 | R-42 | Browser smoke, desktop and mobile, keyboard | PASS | `scripts/browser-check.mjs`, `evidence/browser/` |
@@ -66,6 +66,11 @@ Status values: **PASS** (verified, evidence named), **PENDING** (in progress), *
 | RTO and RPO | actual on synthetic fixtures | not a production benchmark |
 | SonarQube would catch the S1 money defect | **false** | it did not; only the business oracle does |
 | Behaviour against real production databases | unknown | never attempted |
+
+## Independent review
+
+A Tirion review session (`docs/review.md`) found that hashes alone cannot authenticate a bundle. A
+bundle without a published digest is only shown to be self-consistent.
 
 ## Deviations
 

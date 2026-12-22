@@ -6,6 +6,8 @@ import { after, before, test } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import { runInNewContext } from 'node:vm';
 import { exportRun } from '../src/evidence/export.ts';
+import { canonicalJson, sha256 } from '../src/domain/canonical.ts';
+import { verifyBundle } from '../src/evidence/verify.ts';
 import { generateFixture } from '../src/reference/fixtures.ts';
 import { startRun } from '../src/runner/run.ts';
 import { startWebServer, type WebServer } from '../src/web/server.ts';
@@ -250,8 +252,9 @@ test('recorded bundle APIs verify evidence and provide sequenced events, reports
   writeFileSync(reportPath, reportBytes);
   const verify = await request('/api/judge/verify', { method: 'POST', headers: postHeaders(), body: JSON.stringify({ runId: recordedRun }) });
   assert.equal(verify.status, 200);
-  const verification = await verify.json() as { ok: boolean; problems: string[] };
+  const verification = await verify.json() as { ok: boolean; problems: string[]; publishedDigest: string };
   assert.equal(verification.ok, true);
+  assert.equal(verification.publishedDigest, 'not published');
   assert.deepEqual(verification.problems, []);
   const tamper = await request('/api/judge/tamper', { method: 'POST', headers: postHeaders(), body: JSON.stringify({ runId: recordedRun }) });
   assert.equal(tamper.status, 200);
@@ -391,6 +394,102 @@ test('local API launches only bounded fixtures and publishes a readable journal 
   try { db.prepare("UPDATE runs SET mode='local-deterministic' WHERE run_id=?").run(runId); } finally { db.close(); }
   const bad = await request('/api/runs', { method: 'POST', headers: postHeaders(), body: JSON.stringify({ mode: 'local', scenario: 'S0', target: '/etc/passwd' }) });
   assert.equal(bad.status, 400);
+});
+
+test('judge verify rejects an internally re-hashed published bundle with a changed receipt digest', async () => {
+  const source = join('evidence', 'recorded', 'live-s0-clean');
+  const publishedServer = await startWebServer({ port: 0, home: join(root, 'published-home'), evidence: join('evidence', 'recorded'), env: serverEnvironment });
+  try {
+    const receipt = JSON.parse(readFileSync(join(source, 'receipt.json'), 'utf8')) as { runId: string };
+    const response = await fetch(`${publishedServer.url}/api/judge/verify`, {
+      method: 'POST', headers: { 'content-type': 'application/json', origin: publishedServer.url },
+      body: JSON.stringify({ runId: receipt.runId }),
+    });
+    assert.equal(response.status, 200);
+    const result = await response.json() as { ok: boolean; publishedDigest: string };
+    assert.equal(result.ok, true);
+    assert.equal(result.publishedDigest, 'match');
+  } finally { await publishedServer.close(); }
+  const copyRoot = join(root, 'rehashed-published-evidence');
+  const copy = join(copyRoot, 'live-s0-clean');
+  mkdirSync(copyRoot, { recursive: true });
+  cpSync(source, copy, { recursive: true });
+  const manifestPath = join(copy, 'manifest.json');
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as { runId: string; artifacts: Array<{ path: string; sha256: string; bytes: number }> };
+  const reportPath = join(copy, 'report.md');
+  writeFileSync(reportPath, `${readFileSync(reportPath, 'utf8')}\nEdited and fully re-hashed.\n`);
+  const reportEntry = manifest.artifacts.find((entry) => entry.path === 'report.md');
+  assert.ok(reportEntry);
+  const reportBytes = readFileSync(reportPath);
+  reportEntry.sha256 = sha256(reportBytes);
+  reportEntry.bytes = reportBytes.byteLength;
+  const manifestBytes = Buffer.from(`${canonicalJson(manifest)}\n`);
+  writeFileSync(manifestPath, manifestBytes);
+  const receiptPath = join(copy, 'receipt.json');
+  const receipt = JSON.parse(readFileSync(receiptPath, 'utf8')) as Record<string, unknown>;
+  receipt.manifestSha256 = sha256(manifestBytes);
+  writeFileSync(receiptPath, `${canonicalJson(receipt)}\n`);
+  assert.equal(verifyBundle(copy).ok, true);
+  const trustServer = await startWebServer({ port: 0, home: join(root, 'published-check-home'), evidence: copyRoot, env: serverEnvironment });
+  try {
+    const response = await fetch(`${trustServer.url}/api/judge/verify`, {
+      method: 'POST', headers: { 'content-type': 'application/json', origin: trustServer.url },
+      body: JSON.stringify({ runId: manifest.runId }),
+    });
+    assert.equal(response.status, 200);
+    const result = await response.json() as { ok: boolean; publishedDigest: string; problems: string[] };
+    assert.equal(result.ok, false);
+    assert.equal(result.publishedDigest, 'mismatch');
+    assert.ok(result.problems.includes('canonical receipt digest does not match expected value'));
+  } finally { await trustServer.close(); }
+});
+
+test('public mode rate-limits evidence work, cools down runs and caps retained sandbox runs', async () => {
+  const cappedHome = join(root, 'capped-public-home');
+  const runRoot = join(cappedHome, 'runs');
+  mkdirSync(runRoot, { recursive: true });
+  for (let index = 0; index < 50; index += 1) mkdirSync(join(runRoot, `sandbox-run-${String(index).padStart(2, '0')}`));
+  const capped = await startWebServer({ port: 0, home: cappedHome, evidence, public: true, env: serverEnvironment });
+  try {
+    const response = await fetch(`${capped.url}/api/runs`, {
+      method: 'POST', headers: { 'content-type': 'application/json', origin: capped.url },
+      body: JSON.stringify({ mode: 'local', scenario: 'S0' }),
+    });
+    assert.equal(response.status, 429);
+  } finally { await capped.close(); }
+
+  const publicServer = await startWebServer({ port: 0, home: join(root, 'limited-public-home'), evidence, public: true, env: serverEnvironment });
+  try {
+    const post = (path: string, body: object) => fetch(`${publicServer.url}${path}`, {
+      method: 'POST', headers: { 'content-type': 'application/json', origin: publicServer.url }, body: JSON.stringify(body),
+    });
+    assert.equal((await post('/api/runs', { mode: 'local', scenario: 'S0' })).status, 202);
+    assert.equal((await post('/api/runs', { mode: 'local', scenario: 'S0' })).status, 429);
+    for (let count = 0; count < 10; count += 1) {
+      assert.equal((await post('/api/judge/verify', { runId: recordedRun })).status, 200);
+    }
+    assert.equal((await post('/api/judge/tamper', { runId: recordedRun })).status, 429);
+  } finally { await publicServer.close(); }
+});
+
+test('startup removes only stale app-owned web input directories', async () => {
+  const cleanupHome = join(root, 'cleanup-home');
+  const inputs = join(cleanupHome, 'inputs');
+  const stale = join(inputs, 'web-stale');
+  const fresh = join(inputs, 'web-fresh');
+  const unrelated = join(inputs, 'other-input');
+  mkdirSync(stale, { recursive: true });
+  mkdirSync(fresh);
+  mkdirSync(unrelated);
+  const old = new Date(Date.now() - 2 * 60 * 60 * 1000);
+  const { utimesSync } = await import('node:fs');
+  utimesSync(stale, old, old);
+  const cleanupServer = await startWebServer({ port: 0, home: cleanupHome, evidence, env: serverEnvironment });
+  try {
+    assert.equal(existsSync(stale), false);
+    assert.equal(existsSync(fresh), true);
+    assert.equal(existsSync(unrelated), true);
+  } finally { await cleanupServer.close(); }
 });
 
 test('public mode disables live and operator input while allowing a creatable home', async () => {
