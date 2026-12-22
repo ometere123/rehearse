@@ -20,7 +20,11 @@ Tirion, gates it on SonarQube, survives being killed, and writes a morning repor
 ## Quality (SonarQube "Sonar way" must pass)
 - Keep functions small (cognitive complexity <= 15). No duplicated blocks. No unused code.
 - Handle every error path; no empty catch. No `any` unless unavoidable.
-- Use `execFile`/`spawn` with argument arrays, never a shell string.
+- Use `execFile`/`spawn` with argument arrays, never a shell string. Spawn executables by ABSOLUTE
+  path (`process.execPath`, `/usr/bin/git`, or a path resolved once from a configured variable) —
+  SonarQube rule S4036 flags `PATH` lookup as a vulnerability.
+- SonarQube also flags: unbounded regex backtracking, `Math.random` for ids, `http://` literals for
+  non-local hosts, world-writable temp files (use `mkdtemp`), nested ternaries, and unpinned CI actions.
 - Every module gets focused tests in `test/` named `*.test.ts`. New-code coverage must exceed 85%.
 - `npm run lint`, `npm run typecheck` and `npm test` must pass before you finish.
 
