@@ -1,0 +1,232 @@
+{
+  "seeds": 5,
+  "denominator": 20,
+  "counts": {
+    "detectedFailures": 10,
+    "falsePasses": 5,
+    "falseBlocks": 0,
+    "duplicateEffectsAfterInterruption": 5
+  },
+  "rows": [
+    {
+      "scenario": "S0",
+      "seed": 1,
+      "baseline": "passed",
+      "rehearse": "passed",
+      "detectedFailure": false,
+      "falsePass": false,
+      "falseBlock": false,
+      "duplicateEffectsAfterInterruption": 0,
+      "wallMs": 390.6835050000002
+    },
+    {
+      "scenario": "S1",
+      "seed": 1,
+      "baseline": "passed",
+      "rehearse": "failed",
+      "detectedFailure": true,
+      "falsePass": true,
+      "falseBlock": false,
+      "duplicateEffectsAfterInterruption": 0,
+      "wallMs": 361.6442979999997
+    },
+    {
+      "scenario": "S2",
+      "seed": 1,
+      "baseline": "failed",
+      "rehearse": "blocked",
+      "detectedFailure": true,
+      "falsePass": false,
+      "falseBlock": false,
+      "duplicateEffectsAfterInterruption": 0,
+      "wallMs": 61.822821000000204
+    },
+    {
+      "scenario": "S3",
+      "seed": 1,
+      "baseline": "passed",
+      "rehearse": "passed",
+      "detectedFailure": false,
+      "falsePass": false,
+      "falseBlock": false,
+      "duplicateEffectsAfterInterruption": 1,
+      "wallMs": 249.94406900000013
+    },
+    {
+      "scenario": "S0",
+      "seed": 2,
+      "baseline": "passed",
+      "rehearse": "passed",
+      "detectedFailure": false,
+      "falsePass": false,
+      "falseBlock": false,
+      "duplicateEffectsAfterInterruption": 0,
+      "wallMs": 176.137111
+    },
+    {
+      "scenario": "S1",
+      "seed": 2,
+      "baseline": "passed",
+      "rehearse": "failed",
+      "detectedFailure": true,
+      "falsePass": true,
+      "falseBlock": false,
+      "duplicateEffectsAfterInterruption": 0,
+      "wallMs": 328.4275830000006
+    },
+    {
+      "scenario": "S2",
+      "seed": 2,
+      "baseline": "failed",
+      "rehearse": "blocked",
+      "detectedFailure": true,
+      "falsePass": false,
+      "falseBlock": false,
+      "duplicateEffectsAfterInterruption": 0,
+      "wallMs": 79.6701320000002
+    },
+    {
+      "scenario": "S3",
+      "seed": 2,
+      "baseline": "passed",
+      "rehearse": "passed",
+      "detectedFailure": false,
+      "falsePass": false,
+      "falseBlock": false,
+      "duplicateEffectsAfterInterruption": 1,
+      "wallMs": 244.7151560000002
+    },
+    {
+      "scenario": "S0",
+      "seed": 3,
+      "baseline": "passed",
+      "rehearse": "passed",
+      "detectedFailure": false,
+      "falsePass": false,
+      "falseBlock": false,
+      "duplicateEffectsAfterInterruption": 0,
+      "wallMs": 210.42614500000036
+    },
+    {
+      "scenario": "S1",
+      "seed": 3,
+      "baseline": "passed",
+      "rehearse": "failed",
+      "detectedFailure": true,
+      "falsePass": true,
+      "falseBlock": false,
+      "duplicateEffectsAfterInterruption": 0,
+      "wallMs": 309.35401099999945
+    },
+    {
+      "scenario": "S2",
+      "seed": 3,
+      "baseline": "failed",
+      "rehearse": "blocked",
+      "detectedFailure": true,
+      "falsePass": false,
+      "falseBlock": false,
+      "duplicateEffectsAfterInterruption": 0,
+      "wallMs": 76.03152399999817
+    },
+    {
+      "scenario": "S3",
+      "seed": 3,
+      "baseline": "passed",
+      "rehearse": "passed",
+      "detectedFailure": false,
+      "falsePass": false,
+      "falseBlock": false,
+      "duplicateEffectsAfterInterruption": 1,
+      "wallMs": 226.17038599999978
+    },
+    {
+      "scenario": "S0",
+      "seed": 4,
+      "baseline": "passed",
+      "rehearse": "passed",
+      "detectedFailure": false,
+      "falsePass": false,
+      "falseBlock": false,
+      "duplicateEffectsAfterInterruption": 0,
+      "wallMs": 202.82973700000002
+    },
+    {
+      "scenario": "S1",
+      "seed": 4,
+      "baseline": "passed",
+      "rehearse": "failed",
+      "detectedFailure": true,
+      "falsePass": true,
+      "falseBlock": false,
+      "duplicateEffectsAfterInterruption": 0,
+      "wallMs": 353.8587239999997
+    },
+    {
+      "scenario": "S2",
+      "seed": 4,
+      "baseline": "failed",
+      "rehearse": "blocked",
+      "detectedFailure": true,
+      "falsePass": false,
+      "falseBlock": false,
+      "duplicateEffectsAfterInterruption": 0,
+      "wallMs": 53.044324999998935
+    },
+    {
+      "scenario": "S3",
+      "seed": 4,
+      "baseline": "passed",
+      "rehearse": "passed",
+      "detectedFailure": false,
+      "falsePass": false,
+      "falseBlock": false,
+      "duplicateEffectsAfterInterruption": 1,
+      "wallMs": 161.1343080000006
+    },
+    {
+      "scenario": "S0",
+      "seed": 5,
+      "baseline": "passed",
+      "rehearse": "passed",
+      "detectedFailure": false,
+      "falsePass": false,
+      "falseBlock": false,
+      "duplicateEffectsAfterInterruption": 0,
+      "wallMs": 176.03655600000093
+    },
+    {
+      "scenario": "S1",
+      "seed": 5,
+      "baseline": "passed",
+      "rehearse": "failed",
+      "detectedFailure": true,
+      "falsePass": true,
+      "falseBlock": false,
+      "duplicateEffectsAfterInterruption": 0,
+      "wallMs": 236.02161800000067
+    },
+    {
+      "scenario": "S2",
+      "seed": 5,
+      "baseline": "failed",
+      "rehearse": "blocked",
+      "detectedFailure": true,
+      "falsePass": false,
+      "falseBlock": false,
+      "duplicateEffectsAfterInterruption": 0,
+      "wallMs": 59.790350999999646
+    },
+    {
+      "scenario": "S3",
+      "seed": 5,
+      "baseline": "passed",
+      "rehearse": "passed",
+      "detectedFailure": false,
+      "falsePass": false,
+      "falseBlock": false,
+      "duplicateEffectsAfterInterruption": 1,
+      "wallMs": 201.0229500000005
+    }
+  ]
+}
