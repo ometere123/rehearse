@@ -74,6 +74,14 @@ function parseCommand(args: string[]): { command: string; positionals: string[];
     },
   });
   const values = parsed.values as CliOptions;
+  values.home = confinePath(values.home ?? defaultHome, '--home');
+  values.evidence = confinePath(values.evidence ?? 'runs', '--evidence');
+  if (values.out !== undefined) values.out = confinePath(values.out, '--out');
+  else if (command === 'baseline') values.out = confinePath(resolve('runs/baseline'), '--out');
+  if (values['publish-dir'] !== undefined) values['publish-dir'] = confinePath(values['publish-dir'], '--publish-dir');
+  const positionals = parsed.positionals.map((position) => command === 'validate-spec' || command === 'verify'
+    ? confinePath(position, command === 'validate-spec' ? 'spec file' : 'verify directory')
+    : position);
   if (values.port !== undefined) {
     const portText = String(values.port);
     if (!/^\\d+$/.test(portText)) throw new UsageError('--port must be an integer from 0 to 65535');
@@ -87,7 +95,7 @@ function parseCommand(args: string[]): { command: string; positionals: string[];
     if (!Number.isSafeInteger(seed)) throw new UsageError('--seed must be a safe integer');
     values.seed = seed;
   }
-  return { command, positionals: parsed.positionals, values };
+  return { command, positionals, values };
 }
 
 class UsageError extends Error {}
@@ -138,23 +146,23 @@ function runFacts(runId: string, home: string) {
 async function execute(command: string, positionals: string[], values: CliOptions): Promise<{ data: unknown; code: number; text?: string }> {
   if (command === '--help' || command === 'help' || !command) return { data: helpText, text: helpText, code: 0 };
   if (command === '--version' || command === 'version') return { data: version, text: version, code: 0 };
-  const home = confinePath(values.home ?? defaultHome, '--home');
+  const home = values.home!;
   if (command === 'serve') {
     if (positionals.length) throw new UsageError('serve does not accept positional arguments');
-    const web = await startWebServer({ port: typeof values.port === 'number' ? values.port : 3000, host: values.host, home, evidence: confinePath(values.evidence ?? 'runs', '--evidence') });
+    const web = await startWebServer({ port: typeof values.port === 'number' ? values.port : 3000, host: values.host, home, evidence: values.evidence! });
     console.log(redact(`REHEARSE web server listening at ${web.url}`));
     await new Promise<void>((resolveWait) => { process.once('SIGINT', resolveWait); process.once('SIGTERM', resolveWait); });
     await web.close();
     return { data: { url: web.url }, code: 0 };
   }
   if (command === 'validate-spec') {
-    const file = confinePath(requireOne(positionals, 'validate-spec'), 'spec file');
+    const file = requireOne(positionals, 'validate-spec');
     const spec = validateSpec(JSON.parse(readFileSync(file, 'utf8')) as unknown);
     return { data: { ok: true, specHash: specHash(spec), spec }, code: 0 };
   }
   if (command === 'fixtures') {
     if (positionals.length !== 0 || !values.scenario || !values.out) throw new UsageError('fixtures requires --scenario and --out');
-    const out = confinePath(values.out, '--out');
+    const out = values.out;
     if (existsSync(out)) throw new UsageError('fixtures output directory already exists');
     const scenario = values.scenario;
     if (!['S0', 'S1', 'S2', 'S3'].includes(scenario)) throw new UsageError('--scenario must be S0, S1, S2, or S3');
@@ -200,12 +208,12 @@ async function execute(command: string, positionals: string[], values: CliOption
   if (command === 'export') {
     const runId = requireOne(positionals, 'export');
     if (!values.out) throw new UsageError('export requires --out');
-    const out = confinePath(values.out, '--out');
+    const out = values.out;
     exportRun(runId, out, home);
     return { data: { exported: true, runId, directory: out }, code: 0 };
   }
   if (command === 'verify') {
-    const dir = confinePath(requireOne(positionals, 'verify'), 'verify directory');
+    const dir = requireOne(positionals, 'verify');
     const result = verifyBundle(dir, { runId: values['run-id'], specHash: values['spec-hash'], revision: values.revision });
     return { data: result, code: result.ok ? 0 : 1 };
   }
@@ -215,8 +223,8 @@ async function execute(command: string, positionals: string[], values: CliOption
     if (!Number.isFinite(hours) || !Number.isFinite(intervalMin)) throw new UsageError('--hours and --interval-min must be numbers');
     if (values.mode !== undefined && values.mode !== 'local' && values.mode !== 'live') throw new UsageError('--mode must be local or live');
     if (!Number.isSafeInteger(hours) || !Number.isSafeInteger(intervalMin) || hours <= 0 || intervalMin <= 0 || !Number.isFinite(hours * 3_600_000) || !Number.isFinite(intervalMin * 60_000)) throw new UsageError('--hours and --interval-min must be positive bounded integers');
-    const out = confinePath(values.out, '--out');
-    const publishDir = values['publish-dir'] === undefined ? undefined : confinePath(values['publish-dir'], '--publish-dir');
+    const out = values.out;
+    const publishDir = values['publish-dir'];
     const result = await runShift({ hours, intervalMin, out, mode: values.mode as 'local' | 'live' | undefined, id: values.id, publishDir });
     return { data: result, code: 0 };
   }
@@ -224,7 +232,7 @@ async function execute(command: string, positionals: string[], values: CliOption
     if (positionals.length !== 0 || values.seeds === undefined) throw new UsageError('baseline requires --seeds');
     const seeds = Number(values.seeds);
     if (!Number.isSafeInteger(seeds)) throw new UsageError('--seeds must be an integer');
-    const result = await runBaseline({ seeds, out: confinePath(values.out ?? resolve('runs/baseline'), '--out') });
+    const result = await runBaseline({ seeds, out: values.out! });
     return { data: result, code: 0 };
   }
   throw new UsageError(`Unknown command: ${command}`);
@@ -248,8 +256,7 @@ async function main(): Promise<void> {
 }
 
 function valuesFromArgv(argv: string[]): CliOptions {
-  try { return parseCommand(argv.slice(2)).values; }
-  catch { return {}; }
+  return { json: argv.includes('--json') };
 }
 
 void main();

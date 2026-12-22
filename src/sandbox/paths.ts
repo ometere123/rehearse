@@ -25,20 +25,18 @@ function realPathWithMissing(candidate: string): string {
   }
 }
 
-function isWithin(candidate: string, root: string): boolean {
-  return candidate === root || candidate.startsWith(root + sep) || root === sep && candidate.startsWith(root);
-}
-
 export function confinePath(userPath: string, label: string): string {
   if (userPath.length === 0 || userPath.includes('\0')) throw new PathError(`${label} must be a non-empty path without NUL bytes`);
   const candidate = resolve(userPath);
+  const canonical = realPathWithMissing(candidate);
   const configuredRoots = [process.cwd(), tmpdir(), ...(process.env.REHEARSE_ALLOWED_ROOT ? [process.env.REHEARSE_ALLOWED_ROOT] : [])]
     .map((root) => resolve(root));
   const canonicalRoots = configuredRoots.map((root) => realPathWithMissing(root));
-  if (![...configuredRoots, ...canonicalRoots].some((root) => isWithin(candidate, root))) throw new PathError(`${label} is outside the allowed roots`);
-  const canonicalCandidate = realPathWithMissing(candidate);
-  if (!canonicalRoots.some((root) => isWithin(canonicalCandidate, root))) throw new PathError(`${label} resolves outside the allowed roots`);
-  return canonicalCandidate;
+  for (const root of canonicalRoots) {
+    if (canonical === root) return root;
+    if (canonical.startsWith(root + sep) || root === sep && canonical.startsWith(root)) return canonical;
+  }
+  throw new PathError(`${label} resolves outside the allowed roots`);
 }
 
 export function resolveInside(root: string, ...parts: string[]): string {

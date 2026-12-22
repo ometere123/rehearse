@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, existsSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import * as os from 'node:os';
 import { join, resolve } from 'node:path';
 import { setInterval, setTimeout, clearInterval, clearTimeout } from 'node:timers';
 import { DatabaseSync } from 'node:sqlite';
@@ -9,9 +9,9 @@ import { DatabaseSync } from 'node:sqlite';
 const modeIndex = process.argv.indexOf('--mode');
 const mode = modeIndex >= 0 ? process.argv[modeIndex + 1] : 'live';
 if (mode !== 'live' && mode !== 'local') throw new TypeError('--mode must be live or local');
-const home = mkdtempSync(join(tmpdir(), 'rehearse-pull-the-plug-'));
+const home = mkdtempSync(join(os.tmpdir(), 'rehearse-plug-'));
 const runId = randomUUID();
-const env = { PATH: process.env.PATH, HOME: process.env.HOME, TMPDIR: process.env.TMPDIR,
+const env = { PATH: process.env.PATH, HOME: process.env.HOME,
   HTTPS_PROXY: process.env.HTTPS_PROXY, HTTP_PROXY: process.env.HTTP_PROXY, NO_PROXY: process.env.NO_PROXY,
   OPENAI_API_KEY: process.env.OPENAI_API_KEY, SONAR_TOKEN: process.env.SONAR_TOKEN,
   SONAR_ORGANIZATION: process.env.SONAR_ORGANIZATION, SONAR_PROJECT_KEY: process.env.SONAR_PROJECT_KEY,

@@ -13,13 +13,25 @@ function temp(): string { const root = mkdtempSync(join(tmpdir(), 'rehearse-shif
 test('compressed local shift includes a resumed S3 cycle and writes auditable summary', async () => {
   const out = join(temp(), 'shift');
   const summary = await runShift({ hours: 0.004, intervalMin: 0.05, out, mode: 'local', id: 'compressed-test', budgetUsd: 1 });
-  const state = JSON.parse(readFileSync(join(out, 'state.json'), 'utf8')) as { cycles: { scenario: string; resumed: boolean; signal?: string; asExpected: boolean }[] };
+  const state = JSON.parse(readFileSync(join(out, 'state.json'), 'utf8')) as { cycles: { scenario: string; resumed: boolean; signal?: string; asExpected: boolean; duplicateEffects: number | null; modelCalls: number; tirionSessions: number; falsePass: boolean; unverifiedPass: boolean; candidate?: string; sonar?: { state: string; revision: string | null } }[] };
   assert.ok(state.cycles.length >= 3);
   assert.ok(state.cycles.some((cycle) => cycle.scenario === 'S3' && cycle.resumed));
   assert.equal(state.cycles.find((cycle) => cycle.scenario === 'S3')?.signal, 'SIGKILL');
   assert.equal(summary.cyclesByStatus.passed, 2);
-  assert.ok(state.cycles.find((cycle) => cycle.scenario === 'S1')?.asExpected);
-  assert.equal(summary.duplicateCommittedEffects, 0);
+  const plainPass = state.cycles.find((cycle) => cycle.scenario === 'S0');
+  const candidatePass = state.cycles.find((cycle) => cycle.scenario === 'S1');
+  assert.equal(plainPass?.falsePass, false);
+  assert.equal(plainPass?.unverifiedPass, false);
+  assert.equal(plainPass?.modelCalls, 0);
+  assert.equal(plainPass?.tirionSessions, 0);
+  assert.equal(plainPass?.duplicateEffects, 0);
+  assert.ok(candidatePass?.asExpected);
+  assert.equal(candidatePass?.candidate, 'none');
+  assert.equal(candidatePass?.sonar?.state, 'not_run');
+  assert.match(readFileSync(join(out, 'shift.log'), 'utf8'), /asExpected=true candidate=none/);
+  assert.ok(state.cycles.every((cycle) => cycle.duplicateEffects === 0 || cycle.duplicateEffects === null));
+  const effectCounts = state.cycles.map((cycle) => cycle.duplicateEffects);
+  assert.equal(summary.duplicateCommittedEffects, effectCounts.includes(null) ? null : effectCounts.reduce<number>((sum, count) => sum + (count ?? 0), 0));
   assert.equal(existsSync(join(out, 'morning-report.md')), true);
   assert.equal(existsSync(join(out, 'shift-summary.json')), true);
 });
