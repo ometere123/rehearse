@@ -1,19 +1,19 @@
 {
   "startedAt": "2026-12-22T04:03:45.518Z",
-  "endedAt": "2026-12-22T05:30:09.266Z",
-  "consecutiveSeconds": 5183,
+  "endedAt": "2026-12-22T06:43:55.029Z",
+  "consecutiveSeconds": 9609,
   "segments": 1,
   "cyclesByStatus": {
-    "passed": 14,
-    "blocked": 4
+    "passed": 25,
+    "blocked": 8
   },
   "falsePasses": 0,
   "unverifiedPasses": 0,
-  "duplicateCommittedEffects": 2,
+  "duplicateCommittedEffects": 4,
   "unauthorizedOperations": 0,
   "humanInterventions": 0,
   "stopped": null,
-  "modelCalls": 108,
-  "tirionSessions": 5,
-  "cost": 0.013345
+  "modelCalls": 191,
+  "tirionSessions": 8,
+  "cost": 0.022844000000000003
 }
