@@ -2,7 +2,7 @@
   "id": "night-shift-01",
   "startedAt": "2026-12-22T04:03:45.518Z",
   "segment": 1,
-  "consecutiveSeconds": 624,
+  "consecutiveSeconds": 1210,
   "cycles": [
     {
       "index": 1,
@@ -85,15 +85,63 @@
         "2026-12-22T04:13:45.525Z",
         "2026-12-22T04:14:02.210Z"
       ]
+    },
+    {
+      "index": 4,
+      "scenario": "S2",
+      "runId": "ba95593a-d760-4120-9070-7c3ac64619be",
+      "status": "blocked",
+      "verdict": "unknown",
+      "checksPassed": 0,
+      "checksTotal": 0,
+      "resumed": false,
+      "duplicateEffects": 0,
+      "modelCalls": 0,
+      "tirionSessions": 0,
+      "cost": 0,
+      "asExpected": true,
+      "falsePass": false,
+      "unverifiedPass": false,
+      "unauthorizedOperations": 0,
+      "deterministic": false,
+      "startedAt": "2026-12-22T04:18:45.520Z",
+      "endedAt": "2026-12-22T04:18:47.781Z",
+      "durationMs": 2261,
+      "problems": [
+        "Run outcome: blocked (unknown)"
+      ]
+    },
+    {
+      "index": 5,
+      "scenario": "S0",
+      "runId": "254ff67c-1c22-474c-af3a-478777dd0454",
+      "status": "passed",
+      "verdict": "passed",
+      "checksPassed": 10,
+      "checksTotal": 10,
+      "resumed": false,
+      "duplicateEffects": 0,
+      "modelCalls": 6,
+      "tirionSessions": 0,
+      "cost": 0.000356,
+      "asExpected": true,
+      "falsePass": false,
+      "unverifiedPass": false,
+      "unauthorizedOperations": 0,
+      "deterministic": false,
+      "startedAt": "2026-12-22T04:23:45.518Z",
+      "endedAt": "2026-12-22T04:23:55.591Z",
+      "durationMs": 10072
     }
   ],
   "summary": {
     "startedAt": "2026-12-22T04:03:45.518Z",
-    "endedAt": "2026-12-22T04:14:09.875Z",
-    "consecutiveSeconds": 624,
+    "endedAt": "2026-12-22T04:23:55.724Z",
+    "consecutiveSeconds": 1210,
     "segments": 1,
     "cyclesByStatus": {
-      "passed": 3
+      "passed": 4,
+      "blocked": 1
     },
     "falsePasses": 0,
     "unverifiedPasses": 0,
@@ -101,9 +149,9 @@
     "unauthorizedOperations": 0,
     "humanInterventions": 0,
     "stopped": null,
-    "modelCalls": 22,
+    "modelCalls": 28,
     "tirionSessions": 1,
-    "cost": 0.002611
+    "cost": 0.002967
   },
   "gaps": []
 }
