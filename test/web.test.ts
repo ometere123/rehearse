@@ -27,6 +27,9 @@ before(async () => {
   const run = await startRun({ spec: fixture.spec, groundTruth: fixture.groundTruth, dirs: { home: sourceHome, backupPath: fixture.backupPath }, mode: 'local' });
   recordedRun = run.runId;
   exportRun(run.runId, join(evidence, run.runId), sourceHome);
+  mkdirSync(join(evidence, 'shift-01'));
+  writeFileSync(join(evidence, 'shift-01', 'shift-summary.json'), JSON.stringify({ stopped: null, segments: 1 }));
+  writeFileSync(join(evidence, 'shift-01', 'shift.ndjson'), '');
   server = await startWebServer({ port: 0, home, evidence, env: serverEnvironment });
   base = server.url;
 });
@@ -46,7 +49,7 @@ function postHeaders(extra: Record<string, string> = {}): Record<string, string>
   const routes = [
     ['/', 'LIVE'], ['/workspace', 'LIVE'], ['/runs', 'RECORDED REPLAY'],
     [`/runs/${recordedRun}`, 'RECORDED REPLAY'], [`/runs/${recordedRun}/evidence`, 'RECORDED REPLAY'],
-    [`/reports/${recordedRun}`, 'RECORDED REPLAY'], [`/reports/shift/${recordedRun}`, 'RECORDED REPLAY'],
+    [`/reports/${recordedRun}`, 'RECORDED REPLAY'], ['/reports/shift/shift-01', 'RECORDED REPLAY'],
     ['/judge', 'LOCAL DETERMINISTIC TEST'], ['/docs', 'LOCAL DETERMINISTIC TEST'],
   ];
   for (const [path, label] of routes) {
@@ -62,6 +65,9 @@ function postHeaders(extra: Record<string, string> = {}): Record<string, string>
     assert.match(response.headers.get('content-security-policy') ?? '', /default-src 'self'/);
   }
   assert.equal(existsSync(join(home, 'journal.db')), false, 'GET page rendering must not create or mutate a missing journal');
+  const shift = await request('/reports/shift/shift-01');
+  assert.match(await shift.text(), /In progress/);
+  assert.equal((await request('/reports/shift/missing-id')).status, 404);
   const css = await request('/style.css');
   assert.equal(css.status, 200);
   const styles = await css.text();
@@ -87,6 +93,8 @@ test('run history filters and searches live and recorded sources on the server',
   assert.match(body, /RECORDED REPLAY/);
   const run = await request(`/runs/${recordedRun}`);
   const runBody = await run.text();
+  assert.match(runBody, /S0 · Baseline restore/);
+  assert.doesNotMatch(runBody, /Scenario unknown · created recorded/);
   assert.match(runBody, /Business checks/);
   assert.match(runBody, /Workflow/);
   assert.match(runBody, /Operations ledger/);
@@ -122,6 +130,13 @@ test('recorded bundle APIs verify evidence and provide sequenced events, reports
   const verify = await request('/api/judge/verify', { method: 'POST', headers: postHeaders(), body: JSON.stringify({ runId: recordedRun }) });
   assert.equal(verify.status, 200);
   assert.equal((await verify.json() as { ok: boolean }).ok, true);
+  const tamper = await request('/api/judge/tamper', { method: 'POST', headers: postHeaders(), body: JSON.stringify({ runId: recordedRun }) });
+  assert.equal(tamper.status, 200);
+  const rejected = await tamper.json() as { ok: boolean; problems: string[] };
+  assert.equal(rejected.ok, false);
+  assert.ok(rejected.problems.length > 0);
+  const original = await request('/api/judge/verify', { method: 'POST', headers: postHeaders(), body: JSON.stringify({ runId: recordedRun }) });
+  assert.equal((await original.json() as { ok: boolean }).ok, true);
   const events = await request(`/api/runs/${recordedRun}/events?after=0`);
   assert.equal(events.status, 200);
   const eventBody = await events.json() as { events: Array<{ seq: number }>; source: string };
@@ -208,6 +223,28 @@ test('local API launches only bounded fixtures and publishes a readable journal 
   assert.ok(runData.eventCount >= 0);
   const bad = await request('/api/runs', { method: 'POST', headers: postHeaders(), body: JSON.stringify({ mode: 'local', scenario: 'S0', target: '/etc/passwd' }) });
   assert.equal(bad.status, 400);
+});
+
+test('public mode disables live and operator input while allowing a creatable home', async () => {
+  const fresh = join(root, 'fresh', 'home');
+  const publicServer = await startWebServer({ port: 0, home: fresh, evidence, public: true, env: serverEnvironment });
+  try {
+    const workspace = await fetch(`${publicServer.url}/workspace`);
+    const body = await workspace.text();
+    assert.match(body, /can be created/);
+    assert.doesNotMatch(body, /name="operatorToken"/);
+    const denied = await fetch(`${publicServer.url}/api/runs`, {
+      method: 'POST', headers: { 'content-type': 'application/json', origin: publicServer.url },
+      body: JSON.stringify({ mode: 'live', scenario: 'S0' }),
+    });
+    assert.equal(denied.status, 403);
+    const local = await fetch(`${publicServer.url}/api/runs`, {
+      method: 'POST', headers: { 'content-type': 'application/json', origin: publicServer.url },
+      body: JSON.stringify({ mode: 'local', scenario: 'S0' }),
+    });
+    assert.equal(local.status, 202);
+    assert.equal(existsSync(fresh), true);
+  } finally { await publicServer.close(); }
 });
 
  test('workspace describes disabled live prerequisites and judge endpoints stay local', async () => {

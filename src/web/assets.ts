@@ -1,5 +1,165 @@
-export const CSS = `:root{color-scheme:light dark;--bg:#f4f6f8;--panel:#fff;--ink:#17212b;--muted:#536273;--line:#ccd4dd;--accent:#245f9e;--focus:#b54708;--pass:#187343;--failed:#a12622;--blocked:#92500a;--space:4px;font:16px/1.55 system-ui,sans-serif} @media(prefers-color-scheme:dark){:root{--bg:#111820;--panel:#1a2530;--ink:#edf3f8;--muted:#b3c1ce;--line:#43515e;--accent:#8bbcff;--focus:#ffd08a;--pass:#69d394;--failed:#ff8d86;--blocked:#f2b15f}}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);overflow-wrap:anywhere}a{color:var(--accent)}a:focus,button:focus,input:focus,select:focus{outline:3px solid var(--focus);outline-offset:2px}.skip{position:absolute;left:-10000px}.skip:focus{left:1rem;top:1rem;background:var(--panel);padding:.5rem;z-index:2}header,main,footer{max-width:72rem;margin:auto;padding:16px}header{border-bottom:1px solid var(--line)}.headrow{display:flex;align-items:center;gap:12px}.brand{display:flex;align-items:center;gap:8px;text-decoration:none;color:var(--ink);font-weight:750;letter-spacing:.04em}.mark{width:28px;height:28px}.identity{color:var(--muted);font-size:.875rem}nav{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px}nav a[aria-current=page]{font-weight:750;text-decoration-thickness:3px;text-underline-offset:4px}main{min-height:70vh}h1{font-size:2rem;line-height:1.2;letter-spacing:-.025em}h2{font-size:1.4rem;line-height:1.3}p,li{max-width:78ch}.panel,article,details{background:var(--panel);border:1px solid var(--line);padding:16px;margin:16px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:16px}.status{display:inline-flex;align-items:center;gap:6px;font-weight:700}.status:before{content:'◆';font-size:.75em}.status.passed{color:var(--pass)}.status.failed{color:var(--failed)}.status.blocked{color:var(--blocked)}.status.unknown{color:var(--muted)}.status.running{color:var(--accent)}.timeline{list-style:none;padding:0}.timeline li{border-left:2px solid var(--line);margin:12px 0;padding:4px 12px}label{display:block;margin:12px 0 4px}input,select,button{font:inherit;padding:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}button{cursor:pointer;background:var(--accent);color:white;font-weight:700}button:disabled{opacity:.6;cursor:not-allowed}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);border:1px solid var(--line);padding:12px}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:left;border:1px solid var(--line);padding:8px;overflow-wrap:anywhere}.error{border-left:4px solid #a12622;padding:8px 12px}.actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.muted{color:var(--muted)}.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}.hero{padding:24px}.steps{counter-reset:steps;list-style:none;padding:0}.steps li{counter-increment:steps;padding:8px 0}.steps li:before{content:counter(steps,decimal-leading-zero) ' / ';font-variant-numeric:tabular-nums;color:var(--muted);font-weight:700}.table-wrap{overflow-x:auto}@media(max-width:40rem){header,main,footer{padding:12px}table,thead,tbody,tr,th,td{display:block}thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}tr{border:1px solid var(--line);margin:12px 0;padding:8px}td{border:0;padding:4px}td:before{content:attr(data-label) ': ';font-weight:700}}`;
+export const CSS = `
+:root {
+  color-scheme: light dark; --bg:#f4f6f8; --panel:#fff; --ink:#17212b; --muted:#536273;
+  --line:#ccd4dd; --accent:#245f9e; --focus:#b54708; --pass:#187343; --failed:#a12622;
+  --blocked:#92500a; font:16px/1.5 system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark) {
+  :root { --bg:#111820; --panel:#1a2530; --ink:#edf3f8; --muted:#b3c1ce; --line:#43515e;
+    --accent:#8bbcff; --focus:#ffd08a; --pass:#69d394; --failed:#ff8d86; --blocked:#f2b15f; }
+}
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); overflow-wrap:anywhere; }
+a { color:var(--accent); }
+a:focus,button:focus,input:focus,select:focus,summary:focus { outline:3px solid var(--focus); outline-offset:2px; }
+.skip { position:absolute; left:-10000px; }
+.skip:focus { left:16px; top:16px; background:var(--panel); padding:8px; z-index:10; }
+header { position:fixed; inset:0 auto 0 0; width:240px; background:#263442; color:#f1f5f9; padding:24px 16px; }
+.brand { display:flex; align-items:center; gap:8px; color:inherit; font-weight:750; text-decoration:none; }
+.mark { width:28px; height:28px; }
+header nav { display:flex; flex-direction:column; gap:4px; margin-top:32px; }
+header nav a { color:#dce7f1; padding:8px 12px; text-decoration:none; }
+header nav a:hover,header nav a[aria-current=page] { background:#405163; color:white; }
+.sidebar-note { position:absolute; bottom:16px; color:#c4d0da; font-size:12px; }
+.navigation { display:none; }
+main,footer { max-width:1152px; margin-left:240px; padding:24px 32px; }
+main { min-height:85vh; }
+.page-heading { display:flex; align-items:center; flex-wrap:wrap; gap:12px; }
+.source { font-size:12px; color:var(--muted); border:1px solid var(--line); padding:2px 6px; }
+.breadcrumb,.muted { color:var(--muted); }
+h1 { font-size:30px; line-height:1.15; letter-spacing:-.025em; }
+h2 { font-size:20px; line-height:1.25; }
+p,li { max-width:78ch; }
+.panel,article,details:not(.navigation) { background:var(--panel); border:1px solid var(--line); padding:16px; margin:16px 0; }
+.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr)); gap:16px; }
+.status { display:inline-flex; align-items:center; gap:6px; font-weight:700; }
+.status svg { width:12px; height:12px; flex:none; }
+.status.passed { color:var(--pass); } .status.failed { color:var(--failed); }
+.status.blocked { color:var(--blocked); } .status.unknown,.status.skipped { color:var(--muted); }
+.status.running { color:var(--accent); }
+.timeline { list-style:none; padding:0; }
+.timeline li { border-left:2px solid var(--line); margin:12px 0; padding:4px 12px; }
+label { display:block; margin:12px 0 4px; }
+input,select,button { font:inherit; padding:8px; border:1px solid var(--line); background:var(--panel); color:var(--ink); }
+input,select { width:100%; } button { cursor:pointer; background:var(--accent); color:white; font-weight:700; }
+button:disabled { opacity:.6; cursor:not-allowed; }
+pre { white-space:pre-wrap; overflow-wrap:anywhere; background:var(--bg); border:1px solid var(--line); padding:12px; }
+table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; }
+th,td { text-align:left; border-bottom:1px solid var(--line); padding:8px; overflow-wrap:anywhere; }
+th { color:var(--muted); text-transform:uppercase; font-size:12px; }
+tbody tr:hover { background:var(--bg); }
+.error { border-left:4px solid var(--failed); padding:8px 12px; }
+.verdict { border-left:4px solid var(--accent); }
+.actions { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+.hero { padding:24px; }
+.steps { counter-reset:steps; list-style:none; padding:0; display:flex; gap:16px; }
+.steps li { counter-increment:steps; flex:1; }
+.steps li:before { content:counter(steps,decimal-leading-zero) ' / '; color:var(--muted); font-weight:700; }
+.table-wrap { overflow-x:auto; }
+@media (max-width:959px) {
+  header { position:relative; width:auto; display:flex; align-items:center; justify-content:space-between; padding:12px 16px; }
+  .desktop-nav,.sidebar-note { display:none; } .navigation { display:block; }
+  .navigation nav { position:absolute; right:0; top:100%; z-index:3; margin:0; padding:8px; background:#263442; }
+  main,footer { margin:0; padding:16px; } .steps { display:block; } .steps li { margin:8px 0; }
+}
+@media (max-width:640px) {
+  table,thead,tbody,tr,th,td { display:block; }
+  thead { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); }
+  tr { border:1px solid var(--line); margin:12px 0; padding:8px; }
+  td { border:0; padding:4px; } td:before { content:attr(data-label) ': '; font-weight:700; }
+}
+`;
 
-export const JS = `document.addEventListener('DOMContentLoaded',()=>{const status=document.querySelector('[data-live-status]');const form=document.querySelector('[data-live-form]');if(form){const token=form.querySelector('[name=operatorToken]');const button=form.querySelector('button');const allowed=form.dataset.ready==='true';const update=()=>{button.disabled=!allowed||!token.value};token.addEventListener('input',update);update();form.addEventListener('submit',async event=>{event.preventDefault();button.disabled=true;try{const values=new FormData(form);const response=await fetch('/api/runs',{method:'POST',headers:{'content-type':'application/json','authorization':'Bearer '+values.get('operatorToken')},body:JSON.stringify({mode:'live',scenario:values.get('scenario'),seed:Number(values.get('seed')),rtoMs:Number(values.get('rtoMs')),rpoSeconds:Number(values.get('rpoSeconds'))})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Request failed');if(status)status.textContent='Run accepted; loading journal events…';await watch(data.runId)}catch(error){if(status)status.textContent=error.message}finally{update()}})}document.querySelectorAll('[data-action]').forEach(button=>button.addEventListener('click',async()=>{button.disabled=true;try{const response=await fetch(button.dataset.endpoint,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(JSON.parse(button.dataset.payload||'{}'))});const data=await response.json();if(!response.ok)throw new Error(data.error||'Request failed');if(button.dataset.action==='run'){if(status)status.textContent='Run accepted; loading journal events…';await watch(data.runId)}else if(status)status.textContent=JSON.stringify(data)}catch(error){if(status)status.textContent=error.message}finally{button.disabled=false}}));async function watch(id){for(let i=0;i<60;i++){const response=await fetch('/api/runs/'+encodeURIComponent(id));if(response.status===404){await new Promise(resolve=>setTimeout(resolve,100));continue}if(!response.ok){if(status)status.textContent='Run status unavailable';return}const data=await response.json();if(status)status.textContent='Run '+data.run.status+'; '+data.eventCount+' recorded events. Synthetic data.';if(['passed','failed','blocked','unknown'].includes(data.run.status)){location.href='/runs/'+encodeURIComponent(id);return}await new Promise(resolve=>setTimeout(resolve,1000))}}});`;
-export const TIMELINE_JS = `document.addEventListener('DOMContentLoaded',()=>{const list=document.querySelector('[data-run-events][data-run-id]');if(!list)return;const id=list.dataset.runId;let after=Number(list.dataset.after||0);async function poll(){try{const response=await fetch('/api/runs/'+encodeURIComponent(id)+'/events?after='+after);if(!response.ok)return;const data=await response.json();for(const event of data.events){after=event.seq;const item=document.createElement('li');item.textContent=event.kind+' · '+(event.data.actor||event.data.nodeId||'workflow')+' · '+event.ts;list.append(item)}list.dataset.after=String(after)}catch{}}void poll();window.setInterval(()=>void poll(),1000)});`;
-export const PREVIEW_JS = `document.addEventListener('DOMContentLoaded',()=>{const form=document.querySelector('[data-live-form]');const preview=document.querySelector('[data-preview]');if(!form||!preview)return;let timer;async function update(){const values=new FormData(form);try{const response=await fetch('/api/preview',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({scenario:values.get('scenario'),seed:Number(values.get('seed')),rtoMs:Number(values.get('rtoMs')),rpoSeconds:Number(values.get('rpoSeconds'))})});const data=await response.json();preview.textContent=response.ok?JSON.stringify(data,null,2):'Preview unavailable: '+data.error}catch{preview.textContent='Preview unavailable; server validation failed.'}}form.addEventListener('input',()=>{window.clearTimeout(timer);timer=window.setTimeout(()=>void update(),250)});form.addEventListener('change',()=>void update())});`;
+export const JS = `
+document.addEventListener('DOMContentLoaded', () => {
+  const status = document.querySelector('[data-live-status]');
+  const form = document.querySelector('[data-live-form]');
+  async function watch(id) {
+    for (let i = 0; i < 60; i++) {
+      const response = await fetch('/api/runs/' + encodeURIComponent(id));
+      if (response.status === 404) { await new Promise(resolve => setTimeout(resolve, 100)); continue; }
+      if (!response.ok) { if (status) status.textContent = 'Run status unavailable'; return; }
+      const data = await response.json();
+      if (status) status.textContent = 'Run ' + data.run.status + '; ' + data.eventCount + ' recorded events.';
+      if (['passed', 'failed', 'blocked', 'unknown'].includes(data.run.status)) {
+        location.href = '/runs/' + encodeURIComponent(id); return;
+      }
+      await new Promise(resolve => setTimeout(resolve, 1000));
+    }
+  }
+  if (form) {
+    const token = form.querySelector('[name=operatorToken]');
+    const button = form.querySelector('button');
+    const update = () => { button.disabled = form.dataset.ready !== 'true' || !token.value; };
+    token.addEventListener('input', update); update();
+    form.addEventListener('submit', async event => {
+      event.preventDefault(); button.disabled = true;
+      try {
+        const values = new FormData(form);
+        const response = await fetch('/api/runs', { method:'POST',
+          headers:{ 'content-type':'application/json', authorization:'Bearer ' + values.get('operatorToken') },
+          body:JSON.stringify({ mode:'live', scenario:values.get('scenario'), seed:Number(values.get('seed')),
+            rtoMs:Number(values.get('rtoMs')), rpoSeconds:Number(values.get('rpoSeconds')) }) });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Request failed');
+        await watch(data.runId);
+      } catch (error) { if (status) status.textContent = error.message; } finally { update(); }
+    });
+  }
+  document.querySelectorAll('[data-action]').forEach(button => button.addEventListener('click', async () => {
+    button.disabled = true;
+    try {
+      const response = await fetch(button.dataset.endpoint, { method:'POST',
+        headers:{ 'content-type':'application/json' }, body:button.dataset.payload || '{}' });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Request failed');
+      if (button.dataset.action === 'run') await watch(data.runId);
+      else if (status) status.textContent = JSON.stringify(data);
+    } catch (error) { if (status) status.textContent = error.message; } finally { button.disabled = false; }
+  }));
+});
+`;
+
+export const TIMELINE_JS = `
+document.addEventListener('DOMContentLoaded', () => {
+  const list = document.querySelector('[data-run-events][data-run-id]');
+  if (!list) return;
+  let after = Number(list.dataset.after || 0);
+  async function poll() {
+    try {
+      const response = await fetch('/api/runs/' + encodeURIComponent(list.dataset.runId) + '/events?after=' + after);
+      if (!response.ok) return;
+      const data = await response.json();
+      for (const event of data.events) {
+        after = event.seq;
+        const item = document.createElement('li');
+        item.textContent = event.kind + ' · ' + (event.data.actor || event.data.nodeId || 'workflow') + ' · ' + event.ts;
+        list.append(item);
+      }
+      list.dataset.after = String(after);
+    } catch { /* Polling will retry. */ }
+  }
+  void poll(); window.setInterval(() => void poll(), 1000);
+});
+`;
+
+export const PREVIEW_JS = `
+document.addEventListener('DOMContentLoaded', () => {
+  const form = document.querySelector('[data-live-form]');
+  const preview = document.querySelector('[data-preview]');
+  if (!form || !preview) return;
+  let timer;
+  async function update() {
+    const values = new FormData(form);
+    try {
+      const response = await fetch('/api/preview', { method:'POST', headers:{ 'content-type':'application/json' },
+        body:JSON.stringify({ scenario:values.get('scenario'), seed:Number(values.get('seed')),
+          rtoMs:Number(values.get('rtoMs')), rpoSeconds:Number(values.get('rpoSeconds')) }) });
+      const data = await response.json();
+      preview.textContent = response.ok ? JSON.stringify(data, null, 2) : 'Preview unavailable: ' + data.error;
+    } catch { preview.textContent = 'Preview unavailable; server validation failed.'; }
+  }
+  form.addEventListener('input', () => { window.clearTimeout(timer); timer = window.setTimeout(() => void update(), 250); });
+  form.addEventListener('change', () => void update());
+});
+`;

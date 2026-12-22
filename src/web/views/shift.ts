@@ -1,0 +1,55 @@
+import { lstatSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { esc, json, page, table } from './shared.ts';
+
+type RecordValue = Record<string, unknown>;
+
+function readText(path: string): string | undefined {
+  try {
+    const stat = lstatSync(path);
+    if (!stat.isFile() || stat.isSymbolicLink()) return undefined;
+    return readFileSync(path, 'utf8');
+  } catch { return undefined; }
+}
+
+function record(value: unknown): RecordValue | undefined {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as RecordValue : undefined;
+}
+
+function readRecord(path: string): RecordValue | undefined {
+  try { return record(JSON.parse(readText(path) ?? '') as unknown); } catch { return undefined; }
+}
+
+export function shiftView(evidence: string, id: string): string | undefined {
+  const directory = join(evidence, id);
+  try {
+    const stat = lstatSync(directory);
+    if (!stat.isDirectory() || stat.isSymbolicLink()) return undefined;
+  } catch { return undefined; }
+  const summary = readRecord(join(directory, 'shift-summary.json'));
+  const text = readText(join(directory, 'shift.ndjson'));
+  if (!summary || text === undefined) return undefined;
+  let cycles: RecordValue[];
+  try {
+    cycles = text.split('\n').filter(Boolean).map((line) => {
+      const cycle = record(JSON.parse(line) as unknown);
+      if (!cycle) throw new Error('Invalid cycle');
+      return cycle;
+    });
+  } catch { return undefined; }
+  const rows = cycles.map((cycle) => [
+    esc(cycle.index), esc(cycle.scenario), esc(cycle.runId), esc(cycle.status),
+    esc(`${cycle.checksPassed ?? 'unknown'}/${cycle.checksTotal ?? 'unknown'}`),
+    esc(cycle.duplicateEffects ?? 'unknown'),
+  ]);
+  const state = summary.stopped ? `Stopped: ${esc(summary.stopped)}` : 'In progress';
+  const content = `<section class="panel"><h2>Shift status</h2><p>${state}</p>
+    <p>Segments: ${esc(summary.segments ?? 'unknown')} · consecutive seconds:
+    ${esc(summary.consecutiveSeconds ?? 'unknown')}</p>
+    <p>False passes: ${esc(summary.falsePasses ?? 'unknown')} · duplicate effects:
+    ${esc(summary.duplicateCommittedEffects ?? 'unknown')} · interventions:
+    ${esc(summary.humanInterventions ?? 'unknown')}</p></section>
+    <section><h2>Cycles</h2>${table(['Cycle', 'Scenario', 'Run', 'Status', 'Checks', 'Duplicates'], rows)}</section>
+    <details><summary>Recorded shift summary</summary><pre>${esc(json(summary))}</pre></details>`;
+  return page(`Shift report · ${id}`, 'RECORDED REPLAY · synthetic', content, false, `/reports/shift/${id}`);
+}

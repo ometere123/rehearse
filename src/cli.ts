@@ -35,7 +35,7 @@ Commands:
   verify <dir> [--run-id x]         Verify an evidence bundle offline
   shift --hours n --interval-min n --out dir [--mode live|local] [--id x]
   baseline --seeds n [--out dir]
-  serve [--port n] [--home dir]      Start the local web interface
+  serve [--port n] [--host addr] [--public] [--home dir] [--evidence dir]
   Allowed file paths: current directory, system temp directory, and REHEARSE_ALLOWED_ROOT when set.
   --help, --version
 `;
@@ -58,6 +58,7 @@ interface CliOptions {
   port?: string | number;
   host?: string;
   evidence?: string;
+  public?: boolean;
 }
 
 function parseCommand(args: string[]): { command: string; positionals: string[]; values: CliOptions } {
@@ -70,18 +71,19 @@ function parseCommand(args: string[]): { command: string; positionals: string[];
       'run-id': { type: 'string' }, 'spec-hash': { type: 'string' }, revision: { type: 'string' },
       id: { type: 'string' }, hours: { type: 'string' }, 'interval-min': { type: 'string' },
       'publish-dir': { type: 'string' }, seeds: { type: 'string' },
-      port: { type: 'string' }, host: { type: 'string' }, evidence: { type: 'string' },
+      port: { type: 'string' }, host: { type: 'string' }, evidence: { type: 'string' }, public: { type: 'boolean' },
     },
   });
   const values = parsed.values as CliOptions;
   values.home = confinePath(values.home ?? defaultHome, '--home');
-  values.evidence = confinePath(values.evidence ?? 'runs', '--evidence');
+  if (values.evidence !== undefined) values.evidence = confinePath(values.evidence, '--evidence');
   if (values.out !== undefined) values.out = confinePath(values.out, '--out');
   else if (command === 'baseline') values.out = confinePath(resolve('runs/baseline'), '--out');
   if (values['publish-dir'] !== undefined) values['publish-dir'] = confinePath(values['publish-dir'], '--publish-dir');
   const positionals = parsed.positionals.map((position) => command === 'validate-spec' || command === 'verify'
     ? confinePath(position, command === 'validate-spec' ? 'spec file' : 'verify directory')
     : position);
+  if (command === 'serve' && values.port === undefined && process.env.PORT !== undefined) values.port = process.env.PORT;
   if (values.port !== undefined) {
     const portText = String(values.port);
     if (!/^\d+$/.test(portText)) throw new UsageError('--port must be an integer from 0 to 65535');
@@ -149,7 +151,7 @@ async function execute(command: string, positionals: string[], values: CliOption
   const home = values.home!;
   if (command === 'serve') {
     if (positionals.length) throw new UsageError('serve does not accept positional arguments');
-    const web = await startWebServer({ port: typeof values.port === 'number' ? values.port : 3000, host: values.host, home, evidence: values.evidence! });
+    const web = await startWebServer({ port: typeof values.port === 'number' ? values.port : 3000, host: values.host, home, evidence: values.evidence, public: values.public });
     console.log(redact(`REHEARSE web server listening at ${web.url}`));
     await new Promise<void>((resolveWait) => { process.once('SIGINT', resolveWait); process.once('SIGTERM', resolveWait); });
     await web.close();

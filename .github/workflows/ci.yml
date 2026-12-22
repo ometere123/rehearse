@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# Two quick pushes would otherwise race: SonarQube rejects the older report.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify:
     runs-on: ubuntu-latest

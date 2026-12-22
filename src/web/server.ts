@@ -1,13 +1,14 @@
-import { accessSync, constants, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { accessSync, appendFileSync, constants, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { CSS as REDESIGNED_CSS, JS as REDESIGNED_JS, TIMELINE_JS as REDESIGNED_TIMELINE_JS, PREVIEW_JS as REDESIGNED_PREVIEW_JS } from './assets.ts';
 import { esc, json, page, htmlError } from './views/shared.ts';
 import { homeView, workspaceView, runsView, runView, type RunDetail } from './views/pages.ts';
 import { findBundleDirectories, readHistory } from './data.ts';
+import { shiftView } from './views/shift.ts';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { tmpdir } from 'node:os';
-import { basename, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { confinePath } from '../sandbox/paths.ts';
 import { generateFixture } from '../reference/fixtures.ts';
 import { digestJson } from '../domain/canonical.ts';
@@ -15,7 +16,7 @@ import { specHash as hashSpec } from '../domain/spec.ts';
 import { startRun } from '../runner/run.ts';
 import { verifyBundle, type VerifyResult } from '../evidence/verify.ts';
 import { redact, scanForSecrets } from '../evidence/redact.ts';
-import { createRunReport, renderRunReport, renderShiftReport, type ReportDocument } from '../report/report.ts';
+import { createRunReport, renderRunReport, type ReportDocument } from '../report/report.ts';
 import type { EventRecord, OperationRecord, RunRecord } from '../journal/types.ts';
 import type { CheckResult } from '../verify/oracle.ts';
 
@@ -29,7 +30,7 @@ const JS = `document.addEventListener('DOMContentLoaded',()=>{const status=docum
 const TIMELINE_JS = `document.addEventListener('DOMContentLoaded',()=>{const list=document.querySelector('[data-run-events][data-run-id]');if(!list)return;const id=list.dataset.runId;let after=Number(list.dataset.after||0);const states={ 'run.created':['planned','□'],'run.resumed':['resumed','↻'],'run.finished':['terminal','■'],'run.failed':['failed','×'],'workflow.step.failed':['failed','×'],'workflow.step.retrying':['retry','↻'],'workflow.step.started':['active','●'],'workflow.step.finished':['checkpointed','⬡']};async function poll(){try{const response=await fetch('/api/runs/'+encodeURIComponent(id)+'/events?after='+after);if(!response.ok)return;const data=await response.json();for(const event of data.events){after=event.seq;const item=document.createElement('li');const active=states[event.kind];const verifying=event.kind==='workflow.step.started'&&event.data.nodeId==='verify';const result=verifying?['verifying','◇']:active||[event.kind,'◇'];item.dataset.state=result[0];item.dataset.marker=result[1];const label=document.createElement('strong');label.textContent=result[0];item.append(label,document.createTextNode(' · '+event.kind+' · '+(event.data.actor||event.data.nodeId||'workflow')+' · '+event.ts));list.append(item)}list.dataset.after=String(after)}catch{}}void poll();window.setInterval(()=>void poll(),1000)});`;
 const PREVIEW_JS = `document.addEventListener('DOMContentLoaded',()=>{const form=document.querySelector('[data-live-form]');const preview=document.querySelector('[data-preview]');if(!form||!preview)return;let timer;async function update(){const values=new FormData(form);try{const response=await fetch('/api/preview',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({scenario:values.get('scenario'),seed:Number(values.get('seed')),rtoMs:Number(values.get('rtoMs')),rpoSeconds:Number(values.get('rpoSeconds'))})});const data=await response.json();preview.textContent=response.ok?JSON.stringify(data,null,2):'Preview unavailable: '+data.error}catch{preview.textContent='Preview unavailable; server validation failed.'}}form.addEventListener('input',()=>{window.clearTimeout(timer);timer=window.setTimeout(()=>void update(),250)});form.addEventListener('change',()=>void update())});`;
 
-export interface WebOptions { port?: number; host?: string; home?: string; evidence?: string; env?: NodeJS.ProcessEnv }
+export interface WebOptions { port?: number; host?: string; home?: string; evidence?: string; env?: NodeJS.ProcessEnv; public?: boolean }
 export interface WebServer { server: Server; url: string; port: number; close(): Promise<void> }
 type Row = Record<string, string | number | null>;
 interface Bundle { path: string; manifest: Record<string, unknown>; verify: VerifyResult; report?: ReportDocument }
@@ -187,10 +188,23 @@ function getReport(home: string, evidence: string, runId: string): ReportDocumen
   if (facts) return facts.report;
   return findBundle(evidence, runId)?.report;
 }
+function homeWritable(home: string): boolean {
+  let ancestor = home;
+  while (!existsSync(ancestor)) {
+    const parent = dirname(ancestor);
+    if (parent === ancestor) return false;
+    ancestor = parent;
+  }
+  try {
+    accessSync(ancestor, constants.W_OK | constants.X_OK);
+    return statSync(ancestor).isDirectory();
+  } catch { return false; }
+}
 function readCapability(home: string, environment: NodeJS.ProcessEnv): { writable: boolean; openAi: boolean; tirion: boolean; operatorConfigured: boolean; reasons: string[] } {
   const reasons: string[] = [];
-  let writable = false;
-  try { accessSync(home, constants.W_OK); writable = statSync(home).isDirectory(); } catch { reasons.push('Configured home is unavailable or not writable.'); }
+  const writable = homeWritable(home);
+  if (!writable) reasons.push('Configured home is unavailable or not writable.');
+  else if (!existsSync(home)) reasons.push('Configured home does not exist yet; it can be created.');
   const openAi = Boolean(environment.OPENAI_API_KEY);
   if (!openAi) reasons.push('OPENAI_API_KEY is unavailable.');
   const pathCandidates = (environment.PATH ?? '').split(':').filter(Boolean).map((directory) => join(directory, 'tirion'));
@@ -228,7 +242,8 @@ function timeline(events: EventRecord[], runId?: string): string {
   return `${events.length ? '' : '<p class="panel">Loading or no events recorded.</p>'}<ol class="timeline" aria-label="Run event timeline" data-run-events${attributes}>${rows}</ol>`;
 }
 function homePage(_home: string, evidence: string): string {
-  const sample = findBundles(evidence).find((bundle) => bundle.verify.ok && bundle.report);
+  const sample = findBundles(evidence).filter((bundle) => bundle.verify.ok && bundle.report)
+    .sort((a, b) => String(bundleRun(b).createdAt ?? '').localeCompare(String(bundleRun(a).createdAt ?? '')))[0];
   return homeView(sample?.report ? { runId: String(sample.manifest.runId), verdict: sample.verify.verdict, checks: sample.report.checks, provenance: `Bundle ${sample.path}; evidence verification passed.`, source: 'RECORDED REPLAY' } : undefined);
 }
 function budgetStatus(home: string, environment: NodeJS.ProcessEnv): string {
@@ -243,16 +258,22 @@ function budgetStatus(home: string, environment: NodeJS.ProcessEnv): string {
     } finally { db.close(); }
   } catch { return `Journal spend unavailable; configured cap is $${configured.toFixed(4)}.`; }
 }
-function workspacePage(home: string, environment: NodeJS.ProcessEnv): string {
+function workspacePage(home: string, environment: NodeJS.ProcessEnv, publicMode: boolean): string {
   const capability = readCapability(home, environment);
   let preview: string;
   try { preview = json(previewData({ mode: 'local', scenario: 'S0', seed: 1, rtoMs: 60000, rpoSeconds: 600 })); }
   catch { preview = 'Fixture preview unavailable; no preview is claimed.'; }
-  return workspaceView(capability.writable && capability.openAi && capability.tirion && capability.operatorConfigured, capability.reasons, preview, budgetStatus(home, environment));
+  return workspaceView(capability.writable && capability.openAi && capability.tirion && capability.operatorConfigured, capability.reasons, preview, budgetStatus(home, environment), publicMode);
+}
+function bundleRun(bundle: Bundle): Record<string, unknown> {
+  return asRecord(parseJsonFile(join(bundle.path, 'run.json'))?.run) ?? {};
+}
+function bundleSpec(bundle: Bundle): Record<string, unknown> {
+  return asRecord(parseJsonFile(join(bundle.path, 'spec.json'))?.spec) ?? {};
 }
 function runsPage(home: string, evidence: string, url: URL): string {
   const bundles = findBundles(evidence);
-  const records = readHistory(home, bundles.map((bundle) => ({ id: String(bundle.manifest.runId ?? ''), status: bundle.verify.ok ? String(bundle.verify.verdict ?? 'passed') : 'failed', scenario: String(bundle.manifest.scenarioId ?? 'unknown'), updated: String(bundle.manifest.createdAt ?? '' ) })));
+  const records = readHistory(home, bundles.map((bundle) => ({ id: String(bundle.manifest.runId ?? ''), status: bundle.verify.ok ? String(bundle.verify.verdict ?? 'passed') : 'failed', scenario: String(bundleSpec(bundle).scenarioId ?? bundleRun(bundle).scenarioId ?? 'unknown'), updated: String(bundleRun(bundle).createdAt ?? '') })));
   const params = url.searchParams;
   const search = (params.get('search') ?? '').slice(0, 128);
   const status = params.get('status') ?? '';
@@ -298,7 +319,7 @@ function runPage(home: string, evidence: string, runId: string): string {
   const operations = ops.length ? `<ol>${ops.map((item) => `<li>${esc(item.actor)} → ${esc(item.tool)} · ${esc(item.disposition)} / ${esc(item.status)} · attempt ${item.attempt} · ${esc(item.logicalStepId)} · ${esc(item.error ?? 'no error recorded')}</li>`).join('')}</ol>` : '<p>No operation ledger entries are available; this is not evidence of zero operations.</p>';
   const lastHeartbeat = facts?.leaseExpiresAt ? Date.parse(facts.leaseExpiresAt) - 15_000 : Number.NaN;
   const stale = facts && !TERMINAL.has(facts.run.status) ? `<p class="error">${Number.isFinite(lastHeartbeat) && Date.now() - lastHeartbeat <= 30000 ? 'Run is active; journal lease heartbeat is current.' : 'STALE · heartbeat unavailable or older than 30 seconds.'}</p>` : '';
-  const detail: RunDetail = { id: runId, source: facts ? 'LIVE · this server journal' : `RECORDED REPLAY · ${bundle!.verify.ok ? `verified · ${bundle!.verify.verdict}` : 'verification failed'}`, status: facts ? statusForRun(facts.run.status) : bundle!.verify.ok ? 'passed' : 'failed', verdict: facts?.run.verdict ?? (bundle!.verify.ok ? bundle!.verify.verdict : 'evidence verification failed'), scenario: facts?.run.scenarioId ?? String(bundle!.manifest.scenarioId ?? 'unknown'), created: facts?.run.createdAt ?? String(bundle!.manifest.createdAt ?? 'recorded'), revision: facts?.run.revision ?? String(bundle!.manifest.revision ?? 'unknown'), stale, checks: report?.checks ?? [], nodes, operations, events: timeline(events, facts ? runId : undefined), live: Boolean(facts && !TERMINAL.has(facts.run.status)) };
+  const detail: RunDetail = { id: runId, source: facts ? 'LIVE · this server journal' : `RECORDED REPLAY · ${bundle!.verify.ok ? `verified · ${bundle!.verify.verdict}` : 'verification failed'}`, status: facts ? statusForRun(facts.run.status) : bundle!.verify.ok ? 'passed' : 'failed', verdict: facts?.run.verdict ?? (bundle!.verify.ok ? bundle!.verify.verdict : 'evidence verification failed'), scenario: facts?.run.scenarioId ?? String(bundleSpec(bundle!).scenarioId ?? bundleRun(bundle!).scenarioId ?? 'unknown'), created: facts?.run.createdAt ?? String(bundleRun(bundle!).createdAt ?? 'unknown'), revision: facts?.run.revision ?? String(bundleRun(bundle!).revision ?? bundle!.manifest.revision ?? 'unknown'), stale, checks: report?.checks ?? [], nodes, operations, events: timeline(events, facts ? runId : undefined), live: Boolean(facts && !TERMINAL.has(facts.run.status)), report };
   return runView(detail);
 }
 function readBundleEvents(bundle: Bundle): EventRecord[] {
@@ -352,29 +373,10 @@ rehearse verify &lt;bundle-directory&gt;</pre><h2>Manifest and schemas</h2><p>Re
 }
 function judgePage(evidence: string): string {
   const first = findBundles(evidence)[0];
-  const recorded = first ? `<p><a href="/runs/${encodeURIComponent(String(first.manifest.runId))}">Open recorded reference run ${esc(first.manifest.runId)}</a></p><button data-action="verify" data-endpoint="/api/judge/verify" data-payload="${esc(JSON.stringify({ runId: first.manifest.runId }))}">Verify this evidence</button>` : '<p class="panel">No recorded reference run is available. No example has been fabricated.</p>';
+  const recorded = first ? `<p><a href="/runs/${encodeURIComponent(String(first.manifest.runId))}">Open recorded reference run ${esc(first.manifest.runId)}</a></p><button data-action="verify" data-endpoint="/api/judge/verify" data-payload="${esc(JSON.stringify({ runId: first.manifest.runId }))}">Verify this evidence</button> <button data-action="verify" data-endpoint="/api/judge/tamper" data-payload="${esc(JSON.stringify({ runId: first.manifest.runId }))}">Tamper a copy and verify again</button>` : '<p class="panel">No recorded reference run is available. No example has been fabricated.</p>';
   return page('Evidence judge', 'LOCAL DETERMINISTIC TEST · synthetic workloads', `<section class="panel"><h2>Recorded reference</h2>${recorded}<h2>Fresh sandbox rehearsal</h2><p>Runs local deterministic S0 or S2 only; no paid calls. Concurrency is limited to two, with rate limiting. The temporary fixture is removed after the run.</p><div class="actions"><button data-action="run" data-endpoint="/api/judge/run" data-payload="{&quot;scenario&quot;:&quot;S0&quot;,&quot;seed&quot;:1}">Run S0 sandbox rehearsal</button><button data-action="run" data-endpoint="/api/judge/run" data-payload="{&quot;scenario&quot;:&quot;S2&quot;,&quot;seed&quot;:1}">Run S2 sandbox rehearsal</button></div><p>CLI commands:</p><pre>rehearse start --scenario S0 --mode local
 rehearse start --scenario S2 --seed 1 --mode local
 rehearse verify &lt;bundle-directory&gt;</pre><p role="status" aria-live="polite" data-live-status>Ready. No result is claimed until observed.</p></section>`, true, '/judge');
-}
-function shiftPage(home: string, evidence: string): string {
-  const live: ReportDocument[] = [];
-  try {
-    const db = database(join(home, 'journal.db'));
-    try {
-      const rows = db.prepare('SELECT run_id FROM runs ORDER BY created_at DESC').all() as Row[];
-      for (const row of rows) {
-        const facts = safeRunFacts(home, String(row.run_id));
-        if (facts) live.push(facts.report);
-      }
-    } finally { db.close(); }
-  } catch { /* A missing live journal contributes no reports. */ }
-  const bundles = findBundles(evidence);
-  const includedIds = new Set(live.map((report) => report.runId));
-  const replay = bundles.filter((bundle) => bundle.verify.ok && bundle.report && !includedIds.has(String(bundle.manifest.runId))).map((bundle) => bundle.report!);
-  const reports = [...live, ...replay];
-  const failed = bundles.filter((bundle) => !bundle.verify.ok).length;
-  return page('Whole-night report', 'LIVE + RECORDED REPLAY · synthetic; verification outcomes shown', `<section class="panel"><p>Reports included: ${reports.length} (live journal: ${live.length}; verified replay: ${replay.length}). Excluded bundles with verification failures: ${failed}. Missing or failed evidence is not counted as success.</p><pre>${esc(renderShiftReport(reports))}</pre></section>`, false, '/reports/shift');
 }
 function validateRunRequest(value: unknown, liveOnly = false): RunRequest {
   const record = asRecord(value);
@@ -440,8 +442,9 @@ function isReadRequest(request: IncomingMessage): boolean { return request.metho
 
 export async function startWebServer(options: WebOptions = {}): Promise<WebServer> {
   const environment = options.env ?? process.env;
+  const publicMode = options.public === true || environment.REHEARSE_PUBLIC === '1';
   const home = confinePath(options.home ?? '.rehearse', 'home directory');
-  const evidence = confinePath(options.evidence ?? 'runs', 'evidence directory');
+  const evidence = confinePath(options.evidence ?? (existsSync('evidence/recorded') ? 'evidence/recorded' : 'runs'), 'evidence directory');
   const concurrency = new Set<string>();
   let lastJudgeRun = 0;
   const server = createServer((request, response) => {
@@ -470,14 +473,16 @@ export async function startWebServer(options: WebOptions = {}): Promise<WebServe
     }
     if (pathname.startsWith('/api/')) { await handleApiGet(response, url, pathname); return; }
     if (pathname === '/') { html(response, 200, homePage(home, evidence)); return; }
-    if (pathname === '/workspace') { html(response, 200, workspacePage(home, environment)); return; }
+    if (pathname === '/workspace') { html(response, 200, workspacePage(home, environment, publicMode)); return; }
     if (pathname === '/runs') { html(response, 200, runsPage(home, evidence, url)); return; }
     if (pathname === '/judge') { html(response, 200, judgePage(evidence)); return; }
     if (pathname === '/docs') { html(response, 200, docsPage()); return; }
     if (pathname === '/reports/shift' || pathname.startsWith('/reports/shift/')) {
       const id = pathname.split('/')[3];
       if (!id || !validRunId(id)) { html(response, 400, htmlError(400, 'Invalid report id', 'Run ids must match the documented format.')); return; }
-      html(response, 200, shiftPage(home, evidence)); return;
+      const shift = shiftView(evidence, id);
+      if (!shift) { html(response, 404, htmlError(404, 'Shift unavailable', 'Shift evidence is missing or invalid.')); return; }
+      html(response, 200, shift); return;
     }
     const artifactMatch = /^\/runs\/([a-z0-9-]{6,64})\/evidence\/download$/.exec(pathname);
     if (artifactMatch) {
@@ -517,6 +522,25 @@ export async function startWebServer(options: WebOptions = {}): Promise<WebServe
       if (!bundle) { errorJson(response, 404, 'Unknown evidence bundle'); return; }
       sendJson(response, 200, { ok: bundle.verify.ok, verdict: bundle.verify.verdict, problems: bundle.verify.problems }); return;
     }
+    if (pathname === '/api/judge/tamper') {
+      const payload = asRecord(await readBody(request));
+      if (typeof payload?.runId !== 'string' || !validRunId(payload.runId)) {
+        errorJson(response, 400, 'Valid runId is required'); return;
+      }
+      const bundle = findBundle(evidence, payload.runId);
+      if (!bundle || !bundle.verify.ok) { errorJson(response, 404, 'Verified evidence bundle required'); return; }
+      const temp = mkdtempSync(join(tmpdir(), 'rehearse-tamper-'));
+      try {
+        const copy = join(temp, 'bundle');
+        cpSync(bundle.path, copy, { recursive: true, dereference: false });
+        const reportPath = join(copy, 'report.json');
+        if (lstatSync(reportPath).isSymbolicLink()) throw new Error('Invalid copied report');
+        appendFileSync(reportPath, '\n');
+        const result = verifyBundle(copy);
+        sendJson(response, 200, { ok: result.ok, verdict: result.verdict, problems: result.problems });
+      } finally { rmSync(temp, { recursive: true, force: true }); }
+      return;
+    }
     const judgeRun = pathname === '/api/judge/run';
     if (pathname !== '/api/runs' && !judgeRun) { errorJson(response, 404, 'Unknown endpoint'); return; }
     if (fromReadKey) { errorJson(response, 403, 'Read keys cannot write'); return; }
@@ -525,14 +549,15 @@ export async function startWebServer(options: WebOptions = {}): Promise<WebServe
     try { runRequest = validateRunRequest(payload, judgeRun); }
     catch (error) { errorJson(response, 400, error instanceof Error ? error.message : 'Invalid run request'); return; }
     if (judgeRun && runRequest.mode !== 'local') { errorJson(response, 403, 'Judge runs must be local deterministic tests'); return; }
+    if (publicMode && runRequest.mode === 'live') { errorJson(response, 403, 'Live runs are disabled in public mode'); return; }
     if (runRequest.mode === 'live') {
       if (!operatorKey || !matchesSecret(supplied, operatorKey)) { errorJson(response, 401, 'Operator authorization required'); return; }
       const capability = readCapability(home, environment);
-      if (!capability.writable || capability.reasons.length > 0) { errorJson(response, 503, `Live prerequisites unavailable: ${capability.reasons.join(' ')}`); return; }
+      if (!capability.writable || !capability.openAi || !capability.tirion || !capability.operatorConfigured) { errorJson(response, 503, `Live prerequisites unavailable: ${capability.reasons.join(' ')}`); return; }
     }
     if (judgeRun && Date.now() - lastJudgeRun < 5000) { errorJson(response, 429, 'Judge sandbox rate limit: wait five seconds'); return; }
     if (concurrency.size >= 2) { errorJson(response, 429, 'At most two runs may execute concurrently'); return; }
-    try { accessSync(home, constants.W_OK); if (!statSync(home).isDirectory()) throw new Error(); }
+    try { mkdirSync(home, { recursive: true, mode: 0o700 }); accessSync(home, constants.W_OK | constants.X_OK); if (!statSync(home).isDirectory()) throw new Error(); }
     catch { errorJson(response, 503, 'Configured home is unavailable or not writable'); return; }
     if (judgeRun) lastJudgeRun = Date.now();
     const runId = randomUUID();
