@@ -13,6 +13,8 @@ import { verifyBundle } from './evidence/verify.ts';
 import { createRunReport, renderRunReport } from './report/report.ts';
 import type { CheckResult } from './verify/oracle.ts';
 import { resolveInside } from './sandbox/paths.ts';
+import { runShift } from './shift/shift.ts';
+import { runBaseline } from './baseline/baseline.ts';
 
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const defaultHome = resolve(packageRoot, '.rehearse');
@@ -29,6 +31,8 @@ Commands:
   report <runId>                    Render the morning report
   export <runId> --out dir          Export an evidence bundle
   verify <dir> [--run-id x]         Verify an evidence bundle offline
+  shift --hours n --interval-min n --out dir [--mode live|local] [--id x]
+  baseline --seeds n [--out dir]
   --help, --version
 `;
 
@@ -42,6 +46,11 @@ interface CliOptions {
   'run-id'?: string;
   'spec-hash'?: string;
   revision?: string;
+  id?: string;
+  hours?: string;
+  'interval-min'?: string;
+  'publish-dir'?: string;
+  seeds?: string;
 }
 
 function parseCommand(args: string[]): { command: string; positionals: string[]; values: CliOptions } {
@@ -52,6 +61,8 @@ function parseCommand(args: string[]): { command: string; positionals: string[];
       scenario: { type: 'string' }, seed: { type: 'string' }, out: { type: 'string' },
       mode: { type: 'string' }, home: { type: 'string' }, json: { type: 'boolean' },
       'run-id': { type: 'string' }, 'spec-hash': { type: 'string' }, revision: { type: 'string' },
+      id: { type: 'string' }, hours: { type: 'string' }, 'interval-min': { type: 'string' },
+      'publish-dir': { type: 'string' }, seeds: { type: 'string' },
     },
   });
   const values = parsed.values as CliOptions;
@@ -142,6 +153,7 @@ async function execute(command: string, positionals: string[], values: CliOption
       const result = await startRun({ spec: fixture.spec, groundTruth: fixture.groundTruth,
         dirs: { home, backupPath: fixture.backupPath }, mode: values.mode === 'live' ? 'live' : 'local',
         recipePath: resolve(packageRoot, 'fixtures/recipes/orders-v1-to-v2.defective.sql'),
+        ...(values.id ? { runId: values.id } : {}),
       });
       return { data: result, code: result.status === 'passed' ? 0 : result.status === 'failed' ? 1 : result.status === 'blocked' ? 3 : 4 };
     } finally { rmSync(inputDir, { recursive: true, force: true }); }
@@ -173,6 +185,21 @@ async function execute(command: string, positionals: string[], values: CliOption
     const dir = requireOne(positionals, 'verify');
     const result = verifyBundle(dir, { runId: values['run-id'], specHash: values['spec-hash'], revision: values.revision });
     return { data: result, code: result.ok ? 0 : 1 };
+  }
+  if (command === 'shift') {
+    if (positionals.length !== 0 || !values.out || values.hours === undefined || values['interval-min'] === undefined) throw new UsageError('shift requires --hours, --interval-min, and --out');
+    const hours = Number(values.hours); const intervalMin = Number(values['interval-min']);
+    if (!Number.isFinite(hours) || !Number.isFinite(intervalMin)) throw new UsageError('--hours and --interval-min must be numbers');
+    if (values.mode !== undefined && values.mode !== 'local' && values.mode !== 'live') throw new UsageError('--mode must be local or live');
+    const result = await runShift({ hours, intervalMin, out: values.out, mode: values.mode as 'local' | 'live' | undefined, id: values.id, publishDir: values['publish-dir'] });
+    return { data: result, code: 0 };
+  }
+  if (command === 'baseline') {
+    if (positionals.length !== 0 || values.seeds === undefined) throw new UsageError('baseline requires --seeds');
+    const seeds = Number(values.seeds);
+    if (!Number.isSafeInteger(seeds)) throw new UsageError('--seeds must be an integer');
+    const result = await runBaseline({ seeds, out: values.out ?? resolve('runs/baseline') });
+    return { data: result, code: 0 };
   }
   throw new UsageError(`Unknown command: ${command}`);
 }
