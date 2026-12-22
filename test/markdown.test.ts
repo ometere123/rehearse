@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { renderMarkdown } from '../src/web/markdown.ts';
+import { parseHeading, renderMarkdown } from '../src/web/markdown.ts';
 
 test('Markdown escapes text and allows only supported link schemes', () => {
   const html = renderMarkdown('<script>alert(1)</script> [bad](javascript:alert(1)) [good](/runs/id) [web](https://example.test/path)');
@@ -35,6 +35,17 @@ test('diagram names are confined to lowercase names and known SVGs are inlined',
   const invalid = renderMarkdown('![Do not read](diagram:../flow)');
   assert.doesNotMatch(invalid, /<svg /);
   assert.match(invalid, /Do not read/);
+});
+
+test('heading parsing is bounded and rendering handles long adversarial input quickly', () => {
+  assert.deepEqual(parseHeading('## Title ##'), { level: 2, text: 'Title' });
+  assert.equal(parseHeading('#### x'), undefined);
+  assert.equal(parseHeading('##'), undefined);
+  for (const input of ['['.repeat(50000), '[]('.repeat(20000), '- ' + ' '.repeat(50000), '## a' + ' '.repeat(50000) + 'b', 'a|b\n' + ' '.repeat(50000)]) {
+    const start = performance.now();
+    renderMarkdown(input);
+    assert.ok(performance.now() - start < 1000);
+  }
 });
 
 test('Markdown headings receive stable slug ids and unsupported heading levels stay text', () => {

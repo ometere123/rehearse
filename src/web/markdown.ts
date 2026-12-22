@@ -4,8 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { confinePath } from '../sandbox/paths.ts';
 
 const SITE = resolve(dirname(fileURLToPath(import.meta.url)), '../../docs/site');
-const INLINE = /(\*\*[^*\n]+\*\*|\*[^*\n]+\*|`[^`\n]*`|\[[^\]\n]*\]\([^\s)]*\))/g;
-const LIST = /^(\s*)([-+*]|\d+[.)])\s+(.*)$/;
+const INLINE = /(\*\*[^*\n]+\*\*|\*[^*\n]+\*|`[^`\n]*`|\[[^[\]\n]*\]\([^\s)[]*\))/g;
+const LIST = /^(\s*)([-+*]|\d+[.)])\s+(\S.*)?/;
 const BLOCK = /^(#{1,3}\s|>\s?|\s*```|\s*([-+*]|\d+[.)])\s+|\|.*\|\s*$)/;
 
 function escapeHtml(value: string): string {
@@ -87,7 +87,7 @@ function splitRow(line: string): string[] {
 }
 
 function isTable(lines: string[], index: number): boolean {
-  return (lines[index] ?? '').includes('|') && /^\s*\|?\s*:?-{3,}/.test(lines[index + 1] ?? '');
+  return (lines[index] ?? '').includes('|') && /^\|?\s*:?-{3,}/.test((lines[index + 1] ?? '').trimStart());
 }
 
 function renderTable(lines: string[], start: number): { html: string; next: number } {
@@ -126,6 +126,15 @@ function listBlock(lines: string[], start: number, first: RegExpExecArray): { ht
   return { html: `<${tag}>${items.join('')}</${tag}>`, next: index };
 }
 
+export function parseHeading(line: string): { level: number; text: string } | undefined {
+  const match = /^(#{1,3})\s/.exec(line);
+  if (!match) return undefined;
+  let text = line.slice(match[0].length).trim();
+  while (text.endsWith('#')) text = text.slice(0, -1);
+  text = text.trimEnd();
+  return text ? { level: match[1]?.length ?? 1, text } : undefined;
+}
+
 function renderBlocks(lines: string[]): string {
   const blocks: string[] = [];
   let index = 0;
@@ -136,8 +145,8 @@ function renderBlocks(lines: string[]): string {
     if (image) { blocks.push(diagram(image[1] ?? '', image[2] ?? '')); index += 1; continue; }
     const fence = /^\s*```([^\s`]*)\s*$/.exec(line);
     if (fence) { const result = codeBlock(lines, index, fence[1] ?? ''); blocks.push(result.html); index = result.next; continue; }
-    const heading = /^(#{1,3})\s+(.+?)\s*#*\s*$/.exec(line);
-    if (heading) { const level = heading[1]?.length ?? 1; const text = heading[2] ?? ''; blocks.push(`<h${level} id="${slug(text)}">${inline(text)}</h${level}>`); index += 1; continue; }
+    const heading = parseHeading(line);
+    if (heading) { blocks.push(`<h${heading.level} id="${slug(heading.text)}">${inline(heading.text)}</h${heading.level}>`); index += 1; continue; }
     if (/^>\s?/.test(line)) { const quote: string[] = []; while (index < lines.length && /^>\s?/.test(lines[index] ?? '')) quote.push((lines[index++] ?? '').replace(/^>\s?/, '')); blocks.push(`<blockquote>${renderBlocks(quote)}</blockquote>`); continue; }
     const list = LIST.exec(line);
     if (list) { const result = listBlock(lines, index, list); blocks.push(result.html); index = result.next; continue; }

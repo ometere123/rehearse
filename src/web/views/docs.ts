@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { renderMarkdown, slug } from '../markdown.ts';
+import { parseHeading, renderMarkdown, slug } from '../markdown.ts';
 import { esc, page } from './shared.ts';
 
 const GROUPS = [
@@ -23,8 +23,8 @@ function sidebar(selected: string): string {
 
 function tableOfContents(markdown: string): string {
   const headings = markdown.split('\n').flatMap((line) => {
-    const match = /^##\s+(.+?)\s*#*\s*$/.exec(line);
-    return match ? [{ text: match[1] ?? '', id: slug(match[1] ?? '') }] : [];
+    const heading = parseHeading(line);
+    return heading?.level === 2 ? [{ text: heading.text, id: slug(heading.text) }] : [];
   });
   if (!headings.length) return '';
   return `<nav class="docs-toc" aria-label="On this page"><h2>On this page</h2><ul>${headings.map((item) =>
