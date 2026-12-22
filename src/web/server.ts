@@ -18,7 +18,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { confinePath } from '../sandbox/paths.ts';
 import { generateFixture } from '../reference/fixtures.ts';
-import { digestJson } from '../domain/canonical.ts';
+import { compareCodeUnits, digestJson } from '../domain/canonical.ts';
 import { specHash as hashSpec } from '../domain/spec.ts';
 import { resumeRun, startRun } from '../runner/run.ts';
 import { verifyBundle, type VerifyResult } from '../evidence/verify.ts';
@@ -188,7 +188,7 @@ function bundleFingerprint(root: string): string | undefined {
       const stat = lstatSync(path);
       entries.push([relative(root, path) || '.', stat.size, stat.mtimeMs]);
       if (!stat.isSymbolicLink() && stat.isDirectory()) {
-        for (const name of readdirSync(path).sort()) if (!inspect(join(path, name))) return false;
+        for (const name of readdirSync(path).sort(compareCodeUnits)) if (!inspect(join(path, name))) return false;
       }
       return true;
     } catch { return false; }
