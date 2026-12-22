@@ -23,3 +23,11 @@ Consequences for this run's own reports: `duplicateEffects`, and the morning rep
 overstate by one for each S3 cycle that was reconciled this way. The same defect also shows that
 `asExpected` does not take `duplicateEffects` into account. Both are fixed for later runs; this run is
 left as recorded. An independent per-cycle recount is added as `audit.json` after the shift ends.
+
+## Update, about 08:00 UTC: the defect affects every S3 cycle, not only cycle 7
+
+A read-only run of `scripts/audit-shift.mjs` against the live shift found the same pattern in cycles
+7, 15, 23, 31, 39 and 47 (all S3): the shift's counter reads 6 duplicate effects, while the ledgers and
+databases show 36 restores, 36 orders and **0 duplicates** at that moment. The S2 runs have no readable
+backup by design; the audit now lists them as refused when nothing was committed for them.
+
