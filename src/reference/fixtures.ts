@@ -87,7 +87,7 @@ export function generateFixture(input: FixtureInput): GeneratedFixture {
   } finally { sourceDb.close(); }
   const policy = {
     allowedOperations: ['validate_backup', 'restore_snapshot', 'start_service', 'order_flow', 'apply_recipe', 'cleanup'] as Operation[],
-    objectives: { rtoLimitMs: 60_000, rpoLimitSeconds: 600 }, deadlineMs: 300_000, maxAttempts: 3,
+    objectives: { rtoLimitMs: 60_000, rpoLimitSeconds: 600 }, deadlineMs: 600_000, maxAttempts: 3,
   };
   const spec: RecoverySpec = {
     specVersion: 1, serviceId: 'reference-orders', scenarioId: input.scenarioId, fixtureType: 'synthetic-orders',

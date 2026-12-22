@@ -45,6 +45,10 @@ export class BudgetMeter {
       throw new BudgetError('The journal-wide model spend cap would be exceeded');
     }
   }
+  recordCost(runId: string, source: string, model: string, costUsdMicros: number): void {
+    if (!Number.isSafeInteger(costUsdMicros) || costUsdMicros < 0) throw new BudgetError('Cost must be a non-negative safe integer');
+    this.journal.recordSpend({ runId, source, model, inputTokens: 0, outputTokens: 0, costUsdMicros });
+  }
   recordActual(runId: string, source: string, model: string, usage?: ModelResponse['usage']): void {
     const inputTokens = usage?.inputTokens ?? WORST_CASE.inputTokens;
     const outputTokens = usage?.outputTokens ?? WORST_CASE.outputTokens;

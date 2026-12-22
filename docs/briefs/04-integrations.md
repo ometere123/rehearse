@@ -81,3 +81,25 @@ the child), out-of-scope file rejected, timeout, unknown cost, gate OK/ERROR/pen
 revision mismatch, promotion rejected on any failure.
 
 Finish with `npm run lint`, `npm run typecheck`, `npm test` all passing.
+
+## Wiring details (current code)
+- Extend the port inputs: `RepairPort.propose({ spec, checks, hypothesis, recipeSql, runDir,
+  runId })`, `QualityPort.replay(candidate, { spec, runDir, runId })`,
+  `QualityPort.quality(candidate, { runDir, runId })`. `recipeSql` is `<runDir>/recipe.sql`.
+- `src/repair/replay.ts` (real, no double): apply the candidate to (a) a fresh restore of the run's
+  `<runDir>/backup/backup.db` against `spec`, and (b) two held-out S1 fixtures generated with seeds
+  derived from `runId` (never shown to the repair agent); each must pass `verifyRestore`. Store the
+  per-fixture results in the run's `node.result` for the evidence bundle.
+- Keep the whole port result (patch, diff, diffHash, sessionId, cost, gate data) in the journal
+  `node.result`; save `<runDir>/artifacts/candidate.sql` and `candidate.diff`.
+- A repair or scan must survive resume without paying twice: run both through `runOperation`
+  (steps `repair_candidate`, `quality_scan`) with reconcile reading the saved artifacts.
+- The workflow's repair/quality steps may take minutes; make sure `spec.deadlineMs` of generated
+  fixtures (and the validator bound) allows 600000 ms and the lease heartbeat keeps running while a
+  child process runs (use async spawn, never spawnSync).
+- Current Tirion user settings format, to generate into the temp `TIRION_HOME`:
+  `[provider_profiles.openai] service = "openai"` /
+  `authentication = { primary = { source = "environment", name = "OPENAI_API_KEY" } }`,
+  `[roles] build = "openai/<model>"`, `plan = …`, `utility = …`,
+  `[limits] session_cost_cap_usd = 0.10`, `[routing] enabled = false`.
+- `REHEARSE_REPAIR_MODEL` default `gpt-6-luna`.

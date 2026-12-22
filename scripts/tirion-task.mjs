@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
-import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { gzipSync } from 'node:zlib';
+import { tmpdir } from 'node:os';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 import { spawn } from 'node:child_process';
@@ -28,9 +30,11 @@ export function budgetStatus(ledgerText, cap, budget) {
 export function redactText(text, env = process.env) {
   let redacted = text;
   for (const [name, value] of Object.entries(env)) {
-    if (/(KEY|TOKEN)/i.test(name) && value) redacted = redacted.split(value).join('[REDACTED]');
+    if (/(?:_KEY|_TOKEN|_SECRET|_PASSWORD)$/i.test(name) && value && value.length >= 12) {
+      redacted = redacted.split(value).join('[REDACTED]');
+    }
   }
-  return redacted;
+  return redacted.replace(/\b(?:sk-[A-Za-z0-9_-]{12,256}|gh[pousr]_[A-Za-z0-9_]{12,256}|github_pat_[A-Za-z0-9_]{12,256})\b/g, '[REDACTED]');
 }
 export function parseResult(text) {
   const result = JSON.parse(text);
@@ -144,7 +148,17 @@ async function main(args) {
   await mkdir('evidence/tirion', { recursive: true });
   if (parsed) {
     const safeId = parsed.sessionId.replace(/[^\w-]/g, '_');
-    await writeFile(join('evidence/tirion', `${safeId}.json`), redactText(run.stdout));
+    const tempDir = await mkdtemp(join(tmpdir(), 'rehearse-session-export-'));
+    const exportedPath = join(tempDir, 'session.json');
+    try {
+      const exported = await runTirion(['sessions', 'export', parsed.sessionId, '--output', exportedPath], childEnv);
+      if (exported.code !== 0) throw new Error('Tirion session export failed');
+      const safeExport = redactText(await readFile(exportedPath, 'utf8'));
+      JSON.parse(safeExport);
+      const sessionsDir = join('evidence/tirion/sessions');
+      await mkdir(sessionsDir, { recursive: true });
+      await writeFile(join(sessionsDir, `${safeId}.json.gz`), gzipSync(safeExport), { mode: 0o600 });
+    } finally { await rm(tempDir, { recursive: true, force: true }); }
   }
   const entry = {
     timestamp: new Date().toISOString(), label, brief, briefSha256: createHash('sha256').update(briefBytes).digest('hex'),

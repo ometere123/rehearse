@@ -3,13 +3,13 @@ import type { JsonObject } from '@future-agi/omega-core';
 import type { RecoverySpec } from '../domain/spec.ts';
 import type { CheckResult } from '../verify/oracle.ts';
 import { deriveVerdict, verifyRestore } from '../verify/oracle.ts';
-import type { QualityPort, RepairPort } from './ports.ts';
+import type { QualityPort, RepairPort, RepairResult, QualityResult, ReplayResult } from './ports.ts';
 import type { CrewAgents } from './agents.ts';
 import type { RecoveryToolContext } from '../ops/tools.ts';
 import { validateBackupOperation, restoreSnapshotOperation, applyRecipeOperation, startServiceOperation, orderFlowOperation } from '../ops/tools.ts';
-import { BlockedError } from '../ops/operation.ts';
+import { BlockedError, runOperation } from '../ops/operation.ts';
 import { resolve } from 'node:path';
-import { writeFileSync } from 'node:fs';
+import { readFile, writeFile } from 'node:fs/promises';
 import { resolveInside } from '../sandbox/paths.ts';
 
 export const GRAPH_VERSION = 'rehearse-graph-v1';
@@ -51,6 +51,18 @@ function checksFromJournal(ctx: WorkflowRuntimeContext): CheckResult[] {
   if (!content || typeof content !== 'object' || Array.isArray(content)) return [];
   const checks = (content as { checks?: unknown }).checks;
   return Array.isArray(checks) ? checks as CheckResult[] : [];
+}
+
+function retryChecks(replay: ReplayResult, original: CheckResult[]): CheckResult[] {
+  const replayFailures = replay.checks?.filter((check) => check.outcome === 'fail') ?? [];
+  const failures = replayFailures.length > 0 ? replayFailures : original.filter((check) => check.outcome === 'fail');
+  return failures.map((check) => ({ checkId: check.checkId, oracleVersion: check.oracleVersion,
+    expected: '', observed: '', units: '', outcome: 'fail', artifactRefs: [] }));
+}
+
+function recipeExecutionError(replay: ReplayResult): string | undefined {
+  const failure = replay.checks?.find((check) => check.checkId === 'candidate_apply' && check.outcome === 'fail');
+  return typeof failure?.observed === 'string' ? failure.observed : undefined;
 }
 
 function candidateFromJournal(ctx: WorkflowRuntimeContext): string | undefined {
@@ -128,25 +140,106 @@ function makeTools(ctx: WorkflowRuntimeContext) {
   const repair = tool({ name: 'workflow_repair', description: 'Request a narrowly scoped repair candidate.', inputSchema: objectSchema, annotations: { idempotent: true }, execute: async () => {
     const checks = checksFromJournal(ctx);
     const brief = nodeContent(ctx, 'repair_brief');
-    const result = await ctx.ports.repair.propose({ spec: ctx.spec, checks, hypothesis: typeof brief === 'string' ? brief : '' });
-    if (result.state === 'candidate' && result.candidate) {
-      ctx.candidate = result.candidate;
-      writeFileSync(resolveInside(ctx.tools.runDir, 'artifacts', 'candidate.sql'), result.candidate, { mode: 0o600 });
-    }
+    const artifactDir = resolveInside(ctx.tools.runDir, 'artifacts');
+    const result = await runOperation<RepairResult>(ctx.tools, 'repair_candidate', {
+      execute: async () => {
+        const repairResult = await ctx.ports.repair.propose({ spec: ctx.spec, checks,
+          hypothesis: typeof brief === 'string' ? brief : '', recipeSql: ctx.tools.recipe ?? await readFile(resolveInside(ctx.tools.runDir, 'recipe.sql'), 'utf8'),
+          runDir: ctx.tools.runDir, runId: ctx.tools.lease.runId });
+        await writeFile(resolveInside(artifactDir, 'candidate-result.json'), JSON.stringify(repairResult), { mode: 0o600 });
+        if (repairResult.state === 'candidate' && repairResult.candidate) {
+          await writeFile(resolveInside(artifactDir, 'candidate.sql'), repairResult.candidate, { mode: 0o600 });
+          await writeFile(resolveInside(artifactDir, 'candidate.diff'), repairResult.diff ?? repairResult.candidate, { mode: 0o600 });
+        }
+        return repairResult;
+      },
+      reconcile: async () => {
+        try {
+          const saved = JSON.parse(await readFile(resolveInside(artifactDir, 'candidate-result.json'), 'utf8')) as RepairResult;
+          if (saved.state === 'candidate' && saved.candidate !== await readFile(resolveInside(artifactDir, 'candidate.sql'), 'utf8')) return { state: 'ambiguous', reason: 'Saved candidate artifacts disagree' };
+          return { state: 'done', outputs: saved, note: 'Repair result recovered from saved artifacts' };
+        } catch { return { state: 'not_done' }; }
+      },
+    });
+    if (result.state === 'candidate' && result.candidate) ctx.candidate = result.candidate;
     return jsonObject(result);
   } });
   const replay = tool({ name: 'workflow_replay', description: 'Replay a proposed candidate against the deterministic oracle.', inputSchema: objectSchema, annotations: { idempotent: true }, execute: async () => {
     const candidate = candidateFromJournal(ctx);
     if (!candidate) return { state: 'blocked', reason: 'No repair candidate' };
-    const result = await ctx.ports.quality.replay(candidate, { spec: ctx.spec });
+    const result = await ctx.ports.quality.replay(candidate, { spec: ctx.spec, runDir: ctx.tools.runDir, runId: ctx.tools.lease.runId });
     ctx.replayPassed = result.state === 'passed';
     return jsonObject(result);
   } });
   const quality = tool({ name: 'workflow_quality', description: 'Check the candidate quality gate.', inputSchema: objectSchema, annotations: { idempotent: true }, execute: async () => {
     const candidate = candidateFromJournal(ctx);
-    const replay = nodeContent(ctx, 'replay') as { state?: string } | undefined;
-    if (!candidate || replay?.state !== 'passed') return { state: 'blocked', reason: 'Candidate did not pass replay' };
-    const result = await ctx.ports.quality.quality(candidate);
+    const replay = nodeContent(ctx, 'replay') as ReplayResult | undefined;
+    if (!candidate || !replay) return { state: 'blocked', reason: 'Candidate replay result is missing' };
+    const artifactDir = resolveInside(ctx.tools.runDir, 'artifacts');
+    const qualityPath = resolveInside(artifactDir, 'quality-result.json');
+    let result: QualityResult = replay.state === 'failed'
+      ? { state: 'failed', reason: 'Initial candidate failed replay' }
+      : { state: 'blocked', reason: 'Candidate did not pass replay' };
+    if (replay.state === 'passed') {
+      result = await runOperation<QualityResult>(ctx.tools, 'quality_scan', {
+        execute: async () => {
+          const scan = await ctx.ports.quality.quality(candidate, { runDir: ctx.tools.runDir, runId: ctx.tools.lease.runId });
+          await writeFile(qualityPath, JSON.stringify(scan), { mode: 0o600 });
+          return scan;
+        },
+        reconcile: async () => {
+          try { return { state: 'done', outputs: JSON.parse(await readFile(qualityPath, 'utf8')) as QualityResult, note: 'Quality result recovered from saved artifact' }; }
+          catch { return { state: 'not_done' }; }
+        },
+      });
+    }
+    if (replay.state === 'failed' || result.state === 'failed') {
+      const firstRepair = nodeContent(ctx, 'repair') as RepairResult | undefined;
+      const retry = await runOperation<RepairResult>(ctx.tools, 'repair_candidate_second', {
+        execute: async () => {
+          await writeFile(resolveInside(artifactDir, 'candidate-attempt-1.sql'), candidate, { mode: 0o600 });
+          await writeFile(resolveInside(artifactDir, 'candidate-attempt-1.diff'), await readFile(resolveInside(artifactDir, 'candidate.diff'), 'utf8'), { mode: 0o600 });
+          if (firstRepair) await writeFile(resolveInside(artifactDir, 'candidate-result-attempt-1.json'), JSON.stringify(firstRepair), { mode: 0o600 });
+          await writeFile(resolveInside(artifactDir, 'replay-result-attempt-1.json'), JSON.stringify(replay), { mode: 0o600 });
+          await writeFile(resolveInside(artifactDir, 'quality-result-attempt-1.json'), JSON.stringify(result), { mode: 0o600 });
+          const second = await ctx.ports.repair.propose({ spec: ctx.spec, checks: retryChecks(replay, checksFromJournal(ctx)), recipeSql: candidate,
+            hypothesis: '', recipeExecutionError: recipeExecutionError(replay), runDir: ctx.tools.runDir, runId: ctx.tools.lease.runId });
+          await writeFile(resolveInside(artifactDir, 'candidate-result-second.json'), JSON.stringify(second), { mode: 0o600 });
+          if (second.state === 'candidate' && second.candidate && second.changedPaths?.length === 1 && second.changedPaths[0] === 'recipe.sql') {
+            await writeFile(resolveInside(artifactDir, 'candidate.sql'), second.candidate, { mode: 0o600 });
+            await writeFile(resolveInside(artifactDir, 'candidate.diff'), second.diff ?? second.candidate, { mode: 0o600 });
+            await writeFile(resolveInside(artifactDir, 'candidate-result.json'), JSON.stringify(second), { mode: 0o600 });
+          }
+          return second;
+        },
+        reconcile: async () => {
+          try { return { state: 'done', outputs: JSON.parse(await readFile(resolveInside(artifactDir, 'candidate-result-second.json'), 'utf8')) as RepairResult, note: 'Second repair recovered from artifacts' }; }
+          catch { return { state: 'not_done' }; }
+        },
+      });
+      if (retry.state === 'candidate' && retry.candidate && retry.changedPaths?.length === 1 && retry.changedPaths[0] === 'recipe.sql') {
+        ctx.tools.journal.appendEvent(ctx.tools.lease, 'node.result', { nodeId: 'repair', result: retry });
+        const retryReplay = await ctx.ports.quality.replay(retry.candidate, { spec: ctx.spec, runDir: ctx.tools.runDir, runId: ctx.tools.lease.runId });
+        let secondScan: QualityResult = { state: 'failed', reason: 'Second candidate failed replay' };
+        await writeFile(resolveInside(artifactDir, 'replay-result-second.json'), JSON.stringify(retryReplay), { mode: 0o600 });
+        if (retryReplay.state === 'passed') {
+          secondScan = await runOperation<QualityResult>(ctx.tools, 'quality_scan_second', {
+            execute: async () => {
+              const scan = await ctx.ports.quality.quality(retry.candidate as string, { runDir: ctx.tools.runDir, runId: ctx.tools.lease.runId });
+              await writeFile(resolveInside(artifactDir, 'quality-result-second.json'), JSON.stringify(scan), { mode: 0o600 });
+              return scan;
+            },
+            reconcile: async () => {
+              try { return { state: 'done', outputs: JSON.parse(await readFile(resolveInside(artifactDir, 'quality-result-second.json'), 'utf8')) as QualityResult, note: 'Second quality scan recovered from artifacts' }; }
+              catch { return { state: 'not_done' }; }
+            },
+          });
+        }
+        result = { ...secondScan, retryAttempt: 2, retryReplay };
+      } else {
+        result = { state: 'failed', reason: retry.reason ?? 'Second repair did not produce a candidate', retryAttempt: 2 };
+      }
+    }
     ctx.qualityPassed = result.state === 'passed';
     ctx.gateState = result.state;
     return jsonObject(result);
@@ -158,7 +251,15 @@ function makeTools(ctx: WorkflowRuntimeContext) {
     const candidate = candidateFromJournal(ctx);
     const refused = checks.some((check) => check.checkId === 'backup_validation' && check.outcome === 'unknown');
     const verdict = deriveVerdict(checks);
-    const accepted = ctx.spec.scenarioId === 'S1' && Boolean(candidate) && replay?.state === 'passed' && qualityResult?.state === 'passed';
+    const qualityProof = qualityResult as QualityResult | undefined;
+    const replayProof = qualityProof?.retryReplay ?? nodeContent(ctx, 'replay') as { fixtures?: Array<{ state?: string; checks?: CheckResult[] }> } | undefined;
+    const repairResult = nodeContent(ctx, 'repair') as { diffHash?: string; changedPaths?: string[] } | undefined;
+    const replayFixtures = replayProof as { fixtures?: Array<{ state?: string; checks?: CheckResult[] }> } | undefined;
+    const accepted = ctx.spec.scenarioId === 'S1' && Boolean(candidate) && repairResult?.changedPaths?.length === 1 && repairResult.changedPaths[0] === 'recipe.sql' &&
+      (qualityProof?.retryAttempt === 2 ? qualityProof.retryReplay?.state === 'passed' : replay?.state === 'passed') &&
+      replayFixtures?.fixtures?.length === 3 && replayFixtures.fixtures.every((fixture) => fixture.state === 'passed' && fixture.checks?.every((check) => check.outcome === 'pass')) &&
+      qualityProof?.state === 'passed' && typeof qualityProof.revision === 'string' && Boolean(qualityProof.revision) &&
+      typeof repairResult?.diffHash === 'string' && Boolean(repairResult.diffHash) && qualityProof.diffHash === repairResult.diffHash && qualityProof.gateStatus === 'OK';
     let status: 'passed' | 'failed' | 'blocked';
     if (refused || verdict === 'unknown') status = 'blocked';
     else if (verdict === 'passed' || accepted) status = 'passed';

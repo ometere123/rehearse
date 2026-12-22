@@ -16,9 +16,10 @@ test('changed file reporting compares content hashes, including previously untra
   assert.deepEqual(changedFiles(before, after), ['tracked.ts', 'added.ts']);
 });
 
-test('redaction removes values of KEY and TOKEN environment variables', () => {
-  assert.equal(redactText('token=abc key=xyz', { API_TOKEN: 'abc', PRIVATE_KEY: 'xyz' }),
-    'token=[REDACTED] key=[REDACTED]');
+test('redaction preserves short settings and removes long secrets and token prefixes', () => {
+  const input = 'short=1 secret=abcdefghijklmno sk-123456789012 ghp_123456789012';
+  assert.equal(redactText(input, { FOO_KEY: '1', API_TOKEN: 'abcdefghijklmno' }),
+    'short=1 secret=[REDACTED] [REDACTED] [REDACTED]');
 });
 
 test('result parsing extracts session outcome, token counts and cost', () => {

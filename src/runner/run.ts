@@ -20,6 +20,9 @@ import { BlockedError } from '../ops/operation.ts';
 import { createCrewAgents } from '../crew/agents.ts';
 import { createRehearseWorkflow, GRAPH_VERSION, type WorkflowRuntimeContext } from '../crew/workflow.ts';
 import { defaultQualityPort, defaultRepairPort, type QualityPort, type RepairPort } from '../crew/ports.ts';
+import { createTirionRepair } from '../repair/tirion.ts';
+import { createReplayPort } from '../repair/replay.ts';
+import { createSonarQuality } from '../quality/sonar.ts';
 
 const sourceRoot = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const DEFAULT_HOME = resolve(sourceRoot, '.rehearse');
@@ -127,8 +130,14 @@ async function executeRun(args: ExecuteArgs): Promise<RunResult> {
     mkdirSync(tools.sandboxDir, { recursive: true });
     const runRecord = journal.getRun(runId);
     if (!runRecord) throw new BlockedError(`Run ${runId} is not in the journal`);
+    const liveRepair = mode === 'live' ? createTirionRepair({ budget: new BudgetMeter(journal), model: process.env.REHEARSE_REPAIR_MODEL ?? 'gpt-6-luna', tirionBin: process.env.TIRION_BIN }) : defaultRepairPort;
+    const liveQuality: QualityPort = mode === 'live' ? {
+      ...createSonarQuality({ token: process.env.SONAR_TOKEN ?? '', projectKey: process.env.SONAR_PROJECT_KEY ?? 'ometere123_rehearse',
+        organization: process.env.SONAR_ORGANIZATION ?? 'ometere123', scannerScript: resolve(sourceRoot, 'node_modules/@sonar/scan/bin/sonar-scanner.js') }),
+      ...createReplayPort(),
+    } : defaultQualityPort;
     const ctx: WorkflowRuntimeContext = {
-      tools, spec, ports: { repair: args.ports?.repair ?? defaultRepairPort, quality: args.ports?.quality ?? defaultQualityPort },
+      tools, spec, ports: { repair: args.ports?.repair ?? liveRepair, quality: args.ports?.quality ?? liveQuality },
       outageStartedAt: Date.parse(runRecord.createdAt), checks: [], replayPassed: false, qualityPassed: false, gateState: 'unknown', report: '',
     };
     const oracleDb = resolve(runDir, 'artifacts', 'oracle.db');

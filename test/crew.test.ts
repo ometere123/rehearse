@@ -10,6 +10,7 @@ import { afterEach, test } from 'node:test';
 import { openJournal } from '../src/journal/journal.ts';
 import { LeaseHeldError } from '../src/journal/types.ts';
 import { applyRecipe } from '../src/recipe/apply.ts';
+import { sha256 } from '../src/domain/canonical.ts';
 import { generateFixture } from '../src/reference/fixtures.ts';
 import { restoreSnapshot } from '../src/reference/restore.ts';
 import { startService } from '../src/reference/service.ts';
@@ -37,10 +38,12 @@ function runInput(base: string, fixture: ReturnType<typeof fixtureFor>) {
   return { spec: fixture.spec, groundTruth: fixture.groundTruth, dirs: { home: join(base, 'home'), backupPath: fixture.backupPath }, mode: 'local' as const };
 }
 function candidatePorts(fixture: ReturnType<typeof fixtureFor>, base: string, gate: 'passed' | 'blocked') {
-  const repair: RepairPort = { propose: () => ({ state: 'candidate', candidate: correctCandidate }) };
+  let replayCount = 0;
+  const repair: RepairPort = { propose: () => ({ state: 'candidate', candidate: correctCandidate, diff: correctCandidate, diffHash: sha256(correctCandidate), changedPaths: ['recipe.sql'] }) };
   const quality: QualityPort = {
     async replay(candidate) {
-      const targetDir = join(base, 'candidate-replay');
+      replayCount += 1;
+      const targetDir = join(base, `candidate-replay-${replayCount}`);
       const restored = restoreSnapshot({ backupPath: fixture.backupPath, expectedDigest: fixture.spec.backupDigest, targetDir });
       const dbPath = restored.path;
       const applied = applyRecipe(dbPath, candidate);
@@ -49,10 +52,13 @@ function candidatePorts(fixture: ReturnType<typeof fixtureFor>, base: string, ga
       try {
         const now = Date.now();
         const checks = await verifyRestore({ spec: fixture.spec, dbPath, serviceUrl: service.url, outageStartedAt: now - 1, now });
-        return { state: deriveVerdict(checks) === 'passed' ? 'passed' : 'failed', checks };
+        const state = deriveVerdict(checks) === 'passed' ? 'passed' : 'failed';
+        return { state, checks, fixtures: [1, 2, 3].map((seed) => ({ seed, state, checks })) };
       } finally { await service.close(); }
     },
-    quality: () => ({ state: gate }),
+    quality: (candidate) => gate === 'passed'
+      ? ({ state: 'passed', gateStatus: 'OK', revision: 'mock-revision', diffHash: sha256(candidate) })
+      : ({ state: gate }),
   };
   return { repair, quality };
 }
@@ -101,6 +107,74 @@ test('S1 passes only with a candidate replayed against a fresh restore and an ap
   assert.equal(result.status, 'passed');
   assert.equal(result.verdict, 'passed_with_candidate');
   assert.equal(readFileSync(join(result.runDir, 'artifacts', 'candidate.sql'), 'utf8'), correctCandidate);
+});
+
+test('replay failure gets one privacy-limited repair retry and preserves attempt one artifacts', async () => {
+  const base = folder();
+  const fixture = fixtureFor(base, 'S1', 151);
+  const ports = candidatePorts(fixture, base, 'passed');
+  const originalReplay = ports.quality.replay;
+  let replayCount = 0;
+  ports.quality.replay = async (candidate, input) => {
+    replayCount += 1;
+    if (replayCount === 1) return { state: 'failed', checks: [
+      { checkId: 'candidate_apply', oracleVersion: '1', expected: 'PRIVATE_EXPECTED', observed: 'no such table: v1_items', units: '', outcome: 'fail', artifactRefs: [] },
+      { checkId: 'data_digest', oracleVersion: '1', expected: 'PRIVATE_DIGEST', observed: 'PRIVATE_OBSERVED', units: '', outcome: 'fail', artifactRefs: [] },
+    ] };
+    return originalReplay(candidate, input);
+  };
+  const calls: Array<{ checks: Array<{ checkId: string; expected: unknown; observed: unknown }>; recipeExecutionError?: string }> = [];
+  ports.repair.propose = (input) => {
+    calls.push({ checks: input.checks, recipeExecutionError: input.recipeExecutionError });
+    return { state: 'candidate', candidate: correctCandidate, diff: correctCandidate, diffHash: sha256(correctCandidate), changedPaths: ['recipe.sql'] };
+  };
+  const result = await startRun({ ...runInput(base, fixture), ports });
+  assert.equal(result.status, 'passed');
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[1]?.checks.map(({ checkId }) => checkId), ['candidate_apply', 'data_digest']);
+  assert.ok(calls[1]?.checks.every(({ expected, observed }) => expected === '' && observed === ''));
+  assert.equal(calls[1]?.recipeExecutionError, 'no such table: v1_items');
+  assert.equal(replayCount, 2);
+  assert.equal(readFileSync(join(result.runDir, 'artifacts', 'candidate-attempt-1.sql'), 'utf8'), correctCandidate);
+  assert.ok(readFileSync(join(result.runDir, 'artifacts', 'candidate-result-attempt-1.json'), 'utf8'));
+  assert.ok(readFileSync(join(result.runDir, 'artifacts', 'replay-result-attempt-1.json'), 'utf8'));
+});
+
+test('failed quality gate gets one retry without passing gate details to repair', async () => {
+  const base = folder();
+  const fixture = fixtureFor(base, 'S1', 152);
+  const ports = candidatePorts(fixture, base, 'passed');
+  let qualityCount = 0;
+  ports.quality.quality = (candidate) => {
+    qualityCount += 1;
+    return qualityCount === 1
+      ? { state: 'failed', gateStatus: 'ERROR', issues: [{ message: 'PRIVATE_GATE_DETAIL' }] }
+      : { state: 'passed', gateStatus: 'OK', revision: 'mock-revision', diffHash: sha256(candidate) };
+  };
+  const calls: Array<{ checks: Array<{ checkId: string; expected: unknown; observed: unknown }>; hypothesis: string }> = [];
+  ports.repair.propose = (input) => {
+    calls.push({ checks: input.checks, hypothesis: input.hypothesis });
+    return { state: 'candidate', candidate: correctCandidate, diff: correctCandidate, diffHash: sha256(correctCandidate), changedPaths: ['recipe.sql'] };
+  };
+  const result = await startRun({ ...runInput(base, fixture), ports });
+  assert.equal(result.status, 'passed');
+  assert.equal(calls.length, 2);
+  assert.ok(calls[1]?.checks.every(({ expected, observed }) => expected === '' && observed === ''));
+  assert.equal(calls[1]?.hypothesis, '');
+  assert.equal(qualityCount, 2);
+  assert.ok(readFileSync(join(result.runDir, 'artifacts', 'quality-result-attempt-1.json'), 'utf8').includes('PRIVATE_GATE_DETAIL'));
+});
+
+test('a failed held-out replay prevents promotion even with an otherwise passing gate', async () => {
+  const base = folder();
+  const fixture = fixtureFor(base, 'S1', 160);
+  const ports = candidatePorts(fixture, base, 'passed');
+  ports.quality.replay = async () => ({ state: 'passed', fixtures: [
+    { seed: 1, state: 'passed', checks: [] }, { seed: 2, state: 'failed', checks: [{ checkId: 'data_digest', oracleVersion: '1', expected: 'x', observed: 'y', units: '', outcome: 'fail', artifactRefs: [] }] },
+    { seed: 3, state: 'passed', checks: [] },
+  ] });
+  const result = await startRun({ ...runInput(base, fixture), ports });
+  assert.notEqual(result.status, 'passed');
 });
 
 test('a blocked quality gate cannot approve a valid S1 candidate', async () => {

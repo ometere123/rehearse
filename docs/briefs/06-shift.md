@@ -51,3 +51,22 @@ cycles including an S3 resume; summary counts are correct; SIGTERM is recorded; 
 S1 false pass that REHEARSE catches.
 
 Finish with `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` passing.
+
+## Current code notes (measured by the supervisor; these override conflicts above)
+- CLI: `node src/cli.ts start --scenario S0|S1|S2|S3 --seed n --mode live|local --home <dir> --json`
+  (exit 0 passed, 1 failed, 3 blocked, 4 unknown; JSON has runId, status, verdict), `resume <runId>`,
+  `status <runId>`, `export <runId> --out <dir>`, `verify <dir>`. Library: `src/runner/run.ts`,
+  `src/evidence/export.ts`, `src/evidence/verify.ts`, `src/report/report.ts`,
+  `src/journal/journal.ts` (spend: `totalSpendUsdMicros`).
+- Children in live mode need env `NODE_USE_ENV_PROXY=1` (set it at spawn, not at runtime),
+  `SONAR_TOKEN`, `SONAR_ORGANIZATION`, `OPENAI_API_KEY`. Pass an explicit environment allow list.
+- A live S0/S2/S3 run costs about $0.0005 and takes ~25 s; a live S1 run (Omega agents + one or two
+  Tirion repairs + SonarQube candidate scan) costs about $0.005 and takes ~1-2 min. Default
+  interval: 5 minutes (about 70 cycles in 6 h). `REHEARSE_BUDGET_USD` for the shift: 0.60.
+- Expected outcomes per scenario (record `asExpected` per cycle): S0 passed; S1 passed with verdict
+  `passed_with_candidate`, or failed/blocked with a recorded reason when the candidate is rejected
+  (never plain `passed`); S3 passed after resume with exactly one committed restore and order;
+  S2 blocked with no restore operation.
+- Write every log line flushed to disk as it happens (append), so a container loss keeps the log.
+  `--publish-dir <dir>` (optional) copies `shift.log`, `shift.ndjson`, `morning-report.*`,
+  `shift-summary.json` and `state.json` there after every cycle and heartbeat.
