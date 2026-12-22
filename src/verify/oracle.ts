@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { RecoverySpec } from '../domain/spec.ts';
+import { compareCodeUnits } from '../domain/canonical.ts';
 import { businessDigest, readBusinessData } from '../reference/data.ts';
 import { resolveInside } from '../sandbox/paths.ts';
 import { startService } from '../reference/service.ts';
@@ -44,7 +45,7 @@ export async function verifyRestore(input: VerifyInput): Promise<CheckResult[]> 
     for (const line of data.lines) ordered.set(line.sku, (ordered.get(line.sku) ?? 0) + line.quantity);
     const inventoryValid = data.items.every((item) => item.on_hand === item.initial_stock - (ordered.get(item.sku) ?? 0));
     result.push(expectedResult(check('inventory_invariant', true, inventoryValid), inventoryValid));
-    const latest = [...data.orders].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)).at(-1);
+    const latest = [...data.orders].sort((a, b) => compareCodeUnits(a.created_at, b.created_at) || compareCodeUnits(a.id, b.id)).at(-1);
     result.push(expectedResult(check('latest_order', input.spec.expected.latestOrderId, latest?.id), latest?.id === input.spec.expected.latestOrderId));
     database.close(); database = undefined;
   } catch (error) {

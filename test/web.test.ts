@@ -14,6 +14,7 @@ let evidence = '';
 let recordedRun = '';
 let server: WebServer;
 let base = '';
+const serverEnvironment: NodeJS.ProcessEnv = { ...process.env, OPENAI_API_KEY: undefined, REHEARSE_OPERATOR_TOKEN: undefined };
 
 before(async () => {
   root = mkdtempSync(join(tmpdir(), 'rehearse-web-test-'));
@@ -26,7 +27,7 @@ before(async () => {
   const run = await startRun({ spec: fixture.spec, groundTruth: fixture.groundTruth, dirs: { home: sourceHome, backupPath: fixture.backupPath }, mode: 'local' });
   recordedRun = run.runId;
   exportRun(run.runId, join(evidence, run.runId), sourceHome);
-  server = await startWebServer({ port: 0, home, evidence });
+  server = await startWebServer({ port: 0, home, evidence, env: serverEnvironment });
   base = server.url;
 });
 
@@ -107,8 +108,8 @@ test('hostile report values are escaped rather than interpreted as markup', asyn
 });
 
 test('read keys enforce expiry; cross-origin, read-key writes, live auth and oversized bodies are refused', async () => {
-  const original = process.env.REHEARSE_READ_KEY;
-  process.env.REHEARSE_READ_KEY = 'web-read-secret';
+  const original = serverEnvironment.REHEARSE_READ_KEY;
+  serverEnvironment.REHEARSE_READ_KEY = 'web-read-secret';
   try {
     assert.equal((await request('/')).status, 401);
     assert.equal((await request('/', { headers: { authorization: 'Bearer incorrect' } })).status, 401);
@@ -117,13 +118,13 @@ test('read keys enforce expiry; cross-origin, read-key writes, live auth and ove
     assert.equal(readWrite.status, 403);
     const crossOrigin = await request('/api/runs', { method: 'POST', headers: postHeaders({ origin: 'https://attacker.example' }), body: JSON.stringify({ mode: 'local', scenario: 'S0' }) });
     assert.equal(crossOrigin.status, 403);
-    process.env.REHEARSE_READ_KEY = 'web-read-secret@2000-01-01T00:00:00.000Z';
+    serverEnvironment.REHEARSE_READ_KEY = 'web-read-secret@2000-01-01T00:00:00.000Z';
     assert.equal((await request('/', { headers: { authorization: 'Bearer web-read-secret' } })).status, 401);
-    process.env.REHEARSE_READ_KEY = 'web-read-secret';
+    serverEnvironment.REHEARSE_READ_KEY = 'web-read-secret';
     assert.equal((await request('/', { headers: { authorization: 'Bearer web-read-secret@2000-01-01T00:00:00.000Z' } })).status, 401);
   } finally {
-    if (original === undefined) delete process.env.REHEARSE_READ_KEY;
-    else process.env.REHEARSE_READ_KEY = original;
+    if (original === undefined) delete serverEnvironment.REHEARSE_READ_KEY;
+    else serverEnvironment.REHEARSE_READ_KEY = original;
   }
   const noOperator = await request('/api/runs', { method: 'POST', headers: postHeaders(), body: JSON.stringify({ mode: 'live', scenario: 'S0' }) });
   assert.equal(noOperator.status, 401);

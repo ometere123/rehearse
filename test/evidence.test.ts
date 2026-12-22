@@ -52,6 +52,27 @@ test('exported evidence is a valid offline bundle with expected identity', () =>
   assert.ok(existsSync(join(bundleOne, 'receipt.json')));
 });
 
+test('blocked S2 evidence re-derives its refusal verdict from failed validation effects', async () => {
+  const fixture = generateFixture({ seed: 4, scenarioId: 'S2', dir: join(root, 'fixture-s2'), referenceClock: '2025-02-01T12:00:00.000Z' });
+  const result = await startRun({ spec: fixture.spec, groundTruth: fixture.groundTruth, dirs: { home, backupPath: fixture.backupPath }, mode: 'local' });
+  assert.equal(result.status, 'blocked');
+  const bundle = join(root, 'blocked-s2');
+  exportRun(result.runId, bundle, home);
+  const verified = verifyBundle(bundle);
+  assert.equal(verified.ok, true, verified.problems.join('; '));
+  assert.equal(verified.verdict, 'blocked');
+  const effects = readFileSync(join(bundle, 'effects.ndjson'), 'utf8').trim().split('\n').map((line) => JSON.parse(line) as { tool: string; status: string });
+  assert.ok(effects.some((effect) => effect.tool === 'validate_backup' && effect.status === 'failed'));
+  assert.equal(effects.some((effect) => effect.tool === 'restore_snapshot'), false);
+  const tampered = join(root, 'tampered-blocked-s2');
+  cpSync(bundle, tampered, { recursive: true });
+  const receiptPath = join(tampered, 'receipt.json');
+  const receipt = JSON.parse(readFileSync(receiptPath, 'utf8')) as { verdict: string };
+  receipt.verdict = 'passed';
+  writeFileSync(receiptPath, JSON.stringify(receipt));
+  assert.equal(verifyBundle(tampered).ok, false);
+});
+
 test('check tampering, receipt tampering and cross-run check substitution are rejected', () => {
   const checkCopy = join(root, 'tampered-checks');
   cpSync(bundleOne, checkCopy, { recursive: true });

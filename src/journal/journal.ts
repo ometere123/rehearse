@@ -5,6 +5,7 @@ import {
   type CheckpointRecord, type EventRecord, type Lease, type OperationRecord, type RunRecord, type RunStatus,
 } from './types.ts';
 import { configureJournalDatabase } from './schema.ts';
+import { confinePath } from '../sandbox/paths.ts';
 
 interface RunInput {
   runId: string; specHash: string; graphVersion: string; mode: string;
@@ -111,7 +112,8 @@ export function operationId(parts: {
 }
 
 export function openJournal(path: string, options: { now?: () => Date } = {}): Journal {
-  const database = new DatabaseSync(path, { timeout: 5000 });
+  const safePath = confinePath(path, 'journal database path');
+  const database = new DatabaseSync(safePath, { timeout: 5000 });
   configureJournalDatabase(database);
   const now = options.now ?? (() => new Date());
 

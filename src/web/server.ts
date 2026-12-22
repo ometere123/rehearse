@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
+import { confinePath } from '../sandbox/paths.ts';
 import { generateFixture } from '../reference/fixtures.ts';
 import { digestJson } from '../domain/canonical.ts';
 import { specHash as hashSpec } from '../domain/spec.ts';
@@ -24,11 +25,11 @@ const JS = `document.addEventListener('DOMContentLoaded',()=>{const status=docum
 const TIMELINE_JS = `document.addEventListener('DOMContentLoaded',()=>{const list=document.querySelector('[data-run-events][data-run-id]');if(!list)return;const id=list.dataset.runId;let after=Number(list.dataset.after||0);const states={ 'run.created':['planned','□'],'run.resumed':['resumed','↻'],'run.finished':['terminal','■'],'run.failed':['failed','×'],'workflow.step.failed':['failed','×'],'workflow.step.retrying':['retry','↻'],'workflow.step.started':['active','●'],'workflow.step.finished':['checkpointed','⬡']};async function poll(){try{const response=await fetch('/api/runs/'+encodeURIComponent(id)+'/events?after='+after);if(!response.ok)return;const data=await response.json();for(const event of data.events){after=event.seq;const item=document.createElement('li');const active=states[event.kind];const verifying=event.kind==='workflow.step.started'&&event.data.nodeId==='verify';const result=verifying?['verifying','◇']:active||[event.kind,'◇'];item.dataset.state=result[0];item.dataset.marker=result[1];const label=document.createElement('strong');label.textContent=result[0];item.append(label,document.createTextNode(' · '+event.kind+' · '+(event.data.actor||event.data.nodeId||'workflow')+' · '+event.ts));list.append(item)}list.dataset.after=String(after)}catch{}}void poll();window.setInterval(()=>void poll(),1000)});`;
 const PREVIEW_JS = `document.addEventListener('DOMContentLoaded',()=>{const form=document.querySelector('[data-live-form]');const preview=document.querySelector('[data-preview]');if(!form||!preview)return;let timer;async function update(){const values=new FormData(form);try{const response=await fetch('/api/preview',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({scenario:values.get('scenario'),seed:Number(values.get('seed')),rtoMs:Number(values.get('rtoMs')),rpoSeconds:Number(values.get('rpoSeconds'))})});const data=await response.json();preview.textContent=response.ok?JSON.stringify(data,null,2):'Preview unavailable: '+data.error}catch{preview.textContent='Preview unavailable; server validation failed.'}}form.addEventListener('input',()=>{window.clearTimeout(timer);timer=window.setTimeout(()=>void update(),250)});form.addEventListener('change',()=>void update())});`;
 
-export interface WebOptions { port?: number; host?: string; home?: string; evidence?: string }
+export interface WebOptions { port?: number; host?: string; home?: string; evidence?: string; env?: NodeJS.ProcessEnv }
 export interface WebServer { server: Server; url: string; port: number; close(): Promise<void> }
 type Row = Record<string, string | number | null>;
 interface Bundle { path: string; manifest: Record<string, unknown>; verify: VerifyResult; report?: ReportDocument }
-interface RunFacts { run: RunRecord; events: EventRecord[]; operations: OperationRecord[]; checkpoints: unknown[]; report: ReportDocument; leaseExpiresAt?: string }
+interface RunFacts { run: RunRecord; runDir: string; events: EventRecord[]; operations: OperationRecord[]; checkpoints: unknown[]; report: ReportDocument; leaseExpiresAt?: string }
 interface RunRequest { mode: 'local' | 'live'; scenario: string; seed: number; rtoMs: number; rpoSeconds: number }
 
 function esc(value: unknown): string {
@@ -67,8 +68,8 @@ function readKeyParts(value: string): { secret: string; valid: boolean } {
   const expires = Date.parse(value.slice(split + 1));
   return { secret, valid: secret.length > 0 && Number.isFinite(expires) && expires > Date.now() };
 }
-function readAuthorized(request: IncomingMessage): boolean {
-  const configured = process.env.REHEARSE_READ_KEY;
+function readAuthorized(request: IncomingMessage, environment: NodeJS.ProcessEnv): boolean {
+  const configured = environment.REHEARSE_READ_KEY;
   if (!configured) return true;
   const candidate = bearer(request);
   if (!candidate) return false;
@@ -99,8 +100,9 @@ async function readBody(request: IncomingMessage): Promise<unknown> {
   catch { throw new SyntaxError('Request body must be valid JSON'); }
 }
 function database(path: string): DatabaseSync {
-  if (!existsSync(path)) throw new Error('journal unavailable');
-  return new DatabaseSync(path, { readOnly: true });
+  const safePath = confinePath(path, 'journal database path');
+  if (!existsSync(safePath)) throw new Error('journal unavailable');
+  return new DatabaseSync(safePath, { readOnly: true });
 }
 function runFromRow(row: Row): RunRecord {
   return {
@@ -110,8 +112,23 @@ function runFromRow(row: Row): RunRecord {
     createdAt: String(row.created_at), updatedAt: String(row.updated_at), endedAt: row.ended_at === null ? null : String(row.ended_at),
   };
 }
+function liveRunDirectories(home: string): Map<string, string> {
+  const map = new Map<string, string>();
+  const root = confinePath(join(home, 'runs'), 'runs directory');
+  try {
+    for (const name of readdirSync(root)) {
+      if (!validRunId(name)) continue;
+      const path = join(root, name);
+      try {
+        if (lstatSync(path).isDirectory() && !lstatSync(path).isSymbolicLink()) map.set(name, confinePath(path, 'run directory'));
+      } catch { continue; }
+    }
+  } catch { return map; }
+  return map;
+}
 function getRunFacts(home: string, runId: string): RunFacts | undefined {
-  const runDir = join(home, 'runs', runId);
+  const runDir = liveRunDirectories(home).get(runId);
+  if (!runDir) return undefined;
   const specPath = join(runDir, 'spec.json');
   try {
     if (lstatSync(runDir).isSymbolicLink() || !lstatSync(runDir).isDirectory() || lstatSync(specPath).isSymbolicLink() || !lstatSync(specPath).isFile()) return undefined;
@@ -147,7 +164,7 @@ function getRunFacts(home: string, runId: string): RunFacts | undefined {
     try { if (!lstatSync(candidatePath).isSymbolicLink()) candidate = readFileSync(candidatePath, 'utf8'); } catch { /* Candidate artifact is optional. */ }
     const report = createRunReport({ run, spec, events, operations, checks, quality,
       ...(candidate !== undefined ? { candidate } : {}), spendUsdMicros });
-    return { run, events, operations, checkpoints, report, ...(leaseExpiresAt ? { leaseExpiresAt } : {}) };
+    return { run, runDir, events, operations, checkpoints, report, ...(leaseExpiresAt ? { leaseExpiresAt } : {}) };
   } finally { db.close(); }
 }
 function parseJsonFile(path: string): Record<string, unknown> | undefined {
@@ -195,20 +212,20 @@ function getReport(home: string, evidence: string, runId: string): ReportDocumen
   if (facts) return facts.report;
   return findBundle(evidence, runId)?.report;
 }
-function readCapability(home: string): { writable: boolean; openAi: boolean; tirion: boolean; operatorConfigured: boolean; reasons: string[] } {
+function readCapability(home: string, environment: NodeJS.ProcessEnv): { writable: boolean; openAi: boolean; tirion: boolean; operatorConfigured: boolean; reasons: string[] } {
   const reasons: string[] = [];
   let writable = false;
   try { accessSync(home, constants.W_OK); writable = statSync(home).isDirectory(); } catch { reasons.push('Configured home is unavailable or not writable.'); }
-  const openAi = Boolean(process.env.OPENAI_API_KEY);
+  const openAi = Boolean(environment.OPENAI_API_KEY);
   if (!openAi) reasons.push('OPENAI_API_KEY is unavailable.');
-  const pathCandidates = (process.env.PATH ?? '').split(':').filter(Boolean).map((directory) => join(directory, 'tirion'));
-  const candidates = [process.env.TIRION_BIN, '/usr/local/bin/tirion', '/usr/bin/tirion', ...pathCandidates].filter((path): path is string => Boolean(path));
+  const pathCandidates = (environment.PATH ?? '').split(':').filter(Boolean).map((directory) => join(directory, 'tirion'));
+  const candidates = [environment.TIRION_BIN, '/usr/local/bin/tirion', '/usr/bin/tirion', ...pathCandidates].filter((path): path is string => Boolean(path));
   let tirion = false;
   for (const candidate of candidates) {
     try { accessSync(resolve(candidate), constants.X_OK); tirion = true; break; } catch { continue; }
   }
   if (!tirion) reasons.push('tirion executable is unavailable.');
-  const operatorConfigured = Boolean(process.env.REHEARSE_OPERATOR_TOKEN);
+  const operatorConfigured = Boolean(environment.REHEARSE_OPERATOR_TOKEN);
   if (!operatorConfigured) reasons.push('REHEARSE_OPERATOR_TOKEN is not configured.');
   return { writable, openAi, tirion, operatorConfigured, reasons };
 }
@@ -261,8 +278,8 @@ function homePage(home: string, evidence: string): string {
   const sample = first?.report ? `<p>Recorded report sample: <a href="/reports/${encodeURIComponent(String(first.manifest.runId))}">${esc(first.manifest.runId)}</a> · source ${esc(first.path)} · ${esc(first.verify.ok ? 'verified' : 'verification failed')}.</p>` : '<p>No recorded report sample is available; no sample is invented.</p>';
   return page('Restore confidence from observed evidence', sourceLive(), `<section class="panel"><p>Restore confidence comes from independently checked synthetic business invariants, not a successful process exit alone.</p><p><a class="actions" href="/judge">Try the reference rehearsal</a></p><p>Scope: synthetic reference-orders fixtures only; no arbitrary targets, credentials or production systems.</p></section><div class="grid"><section><h2>Live</h2><p class="source">LIVE · this server’s journal</p>${displayRunList(home)}</section><section><h2>Replay</h2><p class="source">RECORDED REPLAY · verified bundle, with verify result</p>${replayList(evidence)}</section></div><section class="panel"><h2>Recorded sample</h2>${sample}</section>`);
 }
-function workspacePage(home: string): string {
-  const capability = readCapability(home);
+function workspacePage(home: string, environment: NodeJS.ProcessEnv): string {
+  const capability = readCapability(home, environment);
   const ready = capability.writable && capability.openAi && capability.tirion && capability.operatorConfigured;
   const reasons = capability.reasons.length ? `<ul>${capability.reasons.map((reason) => `<li>${esc(reason)}</li>`).join('')}</ul>` : '<p>Live prerequisites detected; the operator token is still required in the request.</p>';
   let preview: string;
@@ -304,7 +321,7 @@ function evidencePage(home: string, evidence: string, runId: string): string {
   const report = facts?.report ?? bundle?.report;
   const manifest = bundle?.manifest;
   const receipt = bundle ? parseJsonFile(join(bundle.path, 'receipt.json')) : undefined;
-  const storedSpec = bundle ? parseJsonFile(join(bundle.path, 'spec.json')) : parseJsonFile(join(home, 'runs', runId, 'spec.json'));
+  const storedSpec = bundle ? parseJsonFile(join(bundle.path, 'spec.json')) : facts ? parseJsonFile(join(facts.runDir, 'spec.json')) : undefined;
   const spec = asRecord(storedSpec?.spec) ?? storedSpec;
   const backupDigest = spec?.backupDigest ?? 'unknown; no source spec available';
   const verified = Boolean(bundle?.verify.ok && bundle && scanForSecrets(bundle.path).length === 0);
@@ -413,19 +430,23 @@ function reportDownload(response: ServerResponse, report: ReportDocument, format
 function apiRun(response: ServerResponse, facts: RunFacts): void { sendJson(response, 200, { run: facts.run, eventCount: facts.events.length, operationCount: facts.operations.length, checkpointCount: facts.checkpoints.length }); }
 function bundleReceipt(bundle: Bundle): Record<string, unknown> | undefined { return parseJsonFile(join(bundle.path, 'receipt.json')); }
 function artifactPath(bundle: Bundle, name: string): string | undefined {
-  if (!name || name.includes('\\') || name.startsWith('/') || name.split('/').some((part) => !part || part === '.' || part === '..')) return undefined;
   const list = Array.isArray(bundle.manifest.artifacts) ? bundle.manifest.artifacts : [];
-  if (!list.some((entry) => asRecord(entry)?.path === name)) return undefined;
-  const full = resolve(bundle.path, name);
-  if (!full.startsWith(`${resolve(bundle.path)}/`)) return undefined;
-  try { if (lstatSync(full).isSymbolicLink() || !lstatSync(full).isFile()) return undefined; } catch { return undefined; }
-  return full;
+  const paths = new Map<string, string>();
+  for (const entry of list) {
+    const artifact = asRecord(entry)?.path;
+    if (typeof artifact !== 'string' || !artifact || artifact.includes('\\') || artifact.startsWith('/') || artifact.split('/').some((part) => !part || part === '.' || part === '..')) continue;
+    const full = resolve(bundle.path, artifact);
+    if (!full.startsWith(`${resolve(bundle.path)}/`)) continue;
+    try { if (!lstatSync(full).isSymbolicLink() && lstatSync(full).isFile()) paths.set(artifact, full); } catch { continue; }
+  }
+  return paths.get(name);
 }
 function isReadRequest(request: IncomingMessage): boolean { return request.method === 'GET' || request.method === 'HEAD'; }
 
 export async function startWebServer(options: WebOptions = {}): Promise<WebServer> {
-  const home = resolve(options.home ?? '.rehearse');
-  const evidence = resolve(options.evidence ?? 'runs');
+  const environment = options.env ?? process.env;
+  const home = confinePath(options.home ?? '.rehearse', 'home directory');
+  const evidence = confinePath(options.evidence ?? 'runs', 'evidence directory');
   const concurrency = new Set<string>();
   let lastJudgeRun = 0;
   const server = createServer((request, response) => {
@@ -447,14 +468,14 @@ export async function startWebServer(options: WebOptions = {}): Promise<WebServe
     if (pathname === '/app.js' && isReadRequest(request)) { response.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' }); response.end(JS); return; }
     if (pathname === '/timeline.js' && isReadRequest(request)) { response.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' }); response.end(TIMELINE_JS); return; }
     if (pathname === '/preview.js' && isReadRequest(request)) { response.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' }); response.end(PREVIEW_JS); return; }
-    if (isReadRequest(request) && !readAuthorized(request)) { html(response, 401, htmlError(401, 'Unauthorized', 'A valid unexpired read key is required.')); return; }
+    if (isReadRequest(request) && !readAuthorized(request, environment)) { html(response, 401, htmlError(401, 'Unauthorized', 'A valid unexpired read key is required.')); return; }
     if (method === 'POST') {
       if (!sameOrigin(request)) { errorJson(response, 403, 'Cross-origin request refused'); return; }
       await handlePost(request, response, pathname); return;
     }
     if (pathname.startsWith('/api/')) { await handleApiGet(response, url, pathname); return; }
     if (pathname === '/') { html(response, 200, homePage(home, evidence)); return; }
-    if (pathname === '/workspace') { html(response, 200, workspacePage(home)); return; }
+    if (pathname === '/workspace') { html(response, 200, workspacePage(home, environment)); return; }
     if (pathname === '/runs') { html(response, 200, page('Runs', sourceLive(), `<section><h2>LIVE · this server’s journal</h2>${displayRunList(home)}</section><section><h2>RECORDED REPLAY · verified bundle and result</h2>${replayList(evidence)}</section>`)); return; }
     if (pathname === '/judge') { html(response, 200, judgePage(evidence)); return; }
     if (pathname === '/docs') { html(response, 200, docsPage()); return; }
@@ -484,9 +505,9 @@ export async function startWebServer(options: WebOptions = {}): Promise<WebServe
     html(response, 404, htmlError(404, 'Not found', 'The requested page does not exist.'));
   }
   async function handlePost(request: IncomingMessage, response: ServerResponse, pathname: string): Promise<void> {
-    const operatorKey = process.env.REHEARSE_OPERATOR_TOKEN;
+    const operatorKey = environment.REHEARSE_OPERATOR_TOKEN;
     const supplied = bearer(request);
-    const configuredReadKey = process.env.REHEARSE_READ_KEY;
+    const configuredReadKey = environment.REHEARSE_READ_KEY;
     const fromReadKey = Boolean(configuredReadKey && supplied && readKeyParts(configuredReadKey).valid && readKeyParts(supplied).valid && matchesSecret(readKeyParts(supplied).secret, readKeyParts(configuredReadKey).secret));
     if (pathname === '/api/preview') {
       let requestData: RunRequest;
@@ -511,7 +532,7 @@ export async function startWebServer(options: WebOptions = {}): Promise<WebServe
     if (judgeRun && runRequest.mode !== 'local') { errorJson(response, 403, 'Judge runs must be local deterministic tests'); return; }
     if (runRequest.mode === 'live') {
       if (!operatorKey || !matchesSecret(supplied, operatorKey)) { errorJson(response, 401, 'Operator authorization required'); return; }
-      const capability = readCapability(home);
+      const capability = readCapability(home, environment);
       if (!capability.writable || capability.reasons.length > 0) { errorJson(response, 503, `Live prerequisites unavailable: ${capability.reasons.join(' ')}`); return; }
     }
     if (judgeRun && Date.now() - lastJudgeRun < 5000) { errorJson(response, 429, 'Judge sandbox rate limit: wait five seconds'); return; }

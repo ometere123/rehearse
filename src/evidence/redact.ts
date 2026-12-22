@@ -1,5 +1,7 @@
 import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { compareCodeUnits } from '../domain/canonical.ts';
+import { confinePath } from '../sandbox/paths.ts';
 
 const TOKEN_PATTERNS = [
   /\b(?:sk[-_]|ghp_|gho_|sqp_)[A-Za-z0-9_-]{8,}\b/g,
@@ -22,6 +24,7 @@ export function redact(text: string): string {
 }
 
 export function scanForSecrets(dir: string): string[] {
+  dir = confinePath(dir, 'secret scan directory');
   const found: string[] = [];
   function visit(path: string): void {
     const stat = lstatSync(path);
@@ -38,5 +41,5 @@ export function scanForSecrets(dir: string): string[] {
     if (redact(contents) !== contents) found.push(relative(dir, path));
   }
   visit(dir);
-  return found.sort();
+  return found.sort(compareCodeUnits);
 }

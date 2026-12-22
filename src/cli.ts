@@ -12,7 +12,8 @@ import { exportRun } from './evidence/export.ts';
 import { verifyBundle } from './evidence/verify.ts';
 import { createRunReport, renderRunReport } from './report/report.ts';
 import type { CheckResult } from './verify/oracle.ts';
-import { resolveInside } from './sandbox/paths.ts';
+import { confinePath, PathError, resolveInside } from './sandbox/paths.ts';
+import { redact } from './evidence/redact.ts';
 import { runShift } from './shift/shift.ts';
 import { runBaseline } from './baseline/baseline.ts';
 import { startWebServer } from './web/server.ts';
@@ -35,6 +36,7 @@ Commands:
   shift --hours n --interval-min n --out dir [--mode live|local] [--id x]
   baseline --seeds n [--out dir]
   serve [--port n] [--home dir]      Start the local web interface
+  Allowed file paths: current directory, system temp directory, and REHEARSE_ALLOWED_ROOT when set.
   --help, --version
 `;
 
@@ -92,9 +94,8 @@ class UsageError extends Error {}
 class MissingRunError extends Error {}
 
 function output(value: unknown, machine: boolean): void {
-  if (machine) console.log(JSON.stringify(value));
-  else if (typeof value === 'string') console.log(value);
-  else console.log(JSON.stringify(value, null, 2));
+  const text = machine ? JSON.stringify(value) : typeof value === 'string' ? value : JSON.stringify(value, null, 2);
+  console.log(redact(text));
 }
 
 function seedValue(values: CliOptions): number {
@@ -135,28 +136,28 @@ function runFacts(runId: string, home: string) {
 }
 
 async function execute(command: string, positionals: string[], values: CliOptions): Promise<{ data: unknown; code: number; text?: string }> {
-  const home = resolve(values.home ?? defaultHome);
   if (command === '--help' || command === 'help' || !command) return { data: helpText, text: helpText, code: 0 };
   if (command === '--version' || command === 'version') return { data: version, text: version, code: 0 };
+  const home = confinePath(values.home ?? defaultHome, '--home');
   if (command === 'serve') {
     if (positionals.length) throw new UsageError('serve does not accept positional arguments');
-    const web = await startWebServer({ port: typeof values.port === 'number' ? values.port : 3000, host: values.host, home, evidence: resolve(values.evidence ?? 'runs') });
-    console.log(`REHEARSE web server listening at ${web.url}`);
+    const web = await startWebServer({ port: typeof values.port === 'number' ? values.port : 3000, host: values.host, home, evidence: confinePath(values.evidence ?? 'runs', '--evidence') });
+    console.log(redact(`REHEARSE web server listening at ${web.url}`));
     await new Promise<void>((resolveWait) => { process.once('SIGINT', resolveWait); process.once('SIGTERM', resolveWait); });
     await web.close();
     return { data: { url: web.url }, code: 0 };
   }
   if (command === 'validate-spec') {
-    const file = requireOne(positionals, 'validate-spec');
-    const spec = validateSpec(JSON.parse(readFileSync(resolve(file), 'utf8')) as unknown);
+    const file = confinePath(requireOne(positionals, 'validate-spec'), 'spec file');
+    const spec = validateSpec(JSON.parse(readFileSync(file, 'utf8')) as unknown);
     return { data: { ok: true, specHash: specHash(spec), spec }, code: 0 };
   }
   if (command === 'fixtures') {
     if (positionals.length !== 0 || !values.scenario || !values.out) throw new UsageError('fixtures requires --scenario and --out');
-    if (existsSync(resolve(values.out))) throw new UsageError('fixtures output directory already exists');
+    const out = confinePath(values.out, '--out');
+    if (existsSync(out)) throw new UsageError('fixtures output directory already exists');
     const scenario = values.scenario;
     if (!['S0', 'S1', 'S2', 'S3'].includes(scenario)) throw new UsageError('--scenario must be S0, S1, S2, or S3');
-    const out = resolve(values.out);
     const fixture = generateFixture({ seed: seedValue(values), scenarioId: scenario as 'S0' | 'S1' | 'S2' | 'S3', dir: out, referenceClock });
     writeFileSync(join(out, 'spec.json'), `${JSON.stringify(fixture.spec, null, 2)}\n`, { mode: 0o600 });
     writeFileSync(join(out, 'truth.json'), `${JSON.stringify(fixture.groundTruth, null, 2)}\n`, { mode: 0o600 });
@@ -199,11 +200,12 @@ async function execute(command: string, positionals: string[], values: CliOption
   if (command === 'export') {
     const runId = requireOne(positionals, 'export');
     if (!values.out) throw new UsageError('export requires --out');
-    exportRun(runId, values.out, home);
-    return { data: { exported: true, runId, directory: resolve(values.out) }, code: 0 };
+    const out = confinePath(values.out, '--out');
+    exportRun(runId, out, home);
+    return { data: { exported: true, runId, directory: out }, code: 0 };
   }
   if (command === 'verify') {
-    const dir = requireOne(positionals, 'verify');
+    const dir = confinePath(requireOne(positionals, 'verify'), 'verify directory');
     const result = verifyBundle(dir, { runId: values['run-id'], specHash: values['spec-hash'], revision: values.revision });
     return { data: result, code: result.ok ? 0 : 1 };
   }
@@ -212,14 +214,17 @@ async function execute(command: string, positionals: string[], values: CliOption
     const hours = Number(values.hours); const intervalMin = Number(values['interval-min']);
     if (!Number.isFinite(hours) || !Number.isFinite(intervalMin)) throw new UsageError('--hours and --interval-min must be numbers');
     if (values.mode !== undefined && values.mode !== 'local' && values.mode !== 'live') throw new UsageError('--mode must be local or live');
-    const result = await runShift({ hours, intervalMin, out: values.out, mode: values.mode as 'local' | 'live' | undefined, id: values.id, publishDir: values['publish-dir'] });
+    if (!Number.isSafeInteger(hours) || !Number.isSafeInteger(intervalMin) || hours <= 0 || intervalMin <= 0 || !Number.isFinite(hours * 3_600_000) || !Number.isFinite(intervalMin * 60_000)) throw new UsageError('--hours and --interval-min must be positive bounded integers');
+    const out = confinePath(values.out, '--out');
+    const publishDir = values['publish-dir'] === undefined ? undefined : confinePath(values['publish-dir'], '--publish-dir');
+    const result = await runShift({ hours, intervalMin, out, mode: values.mode as 'local' | 'live' | undefined, id: values.id, publishDir });
     return { data: result, code: 0 };
   }
   if (command === 'baseline') {
     if (positionals.length !== 0 || values.seeds === undefined) throw new UsageError('baseline requires --seeds');
     const seeds = Number(values.seeds);
     if (!Number.isSafeInteger(seeds)) throw new UsageError('--seeds must be an integer');
-    const result = await runBaseline({ seeds, out: values.out ?? resolve('runs/baseline') });
+    const result = await runBaseline({ seeds, out: confinePath(values.out ?? resolve('runs/baseline'), '--out') });
     return { data: result, code: 0 };
   }
   throw new UsageError(`Unknown command: ${command}`);
@@ -232,7 +237,7 @@ async function main(): Promise<void> {
     output(values.json === true ? result.data : result.text ?? result.data, values.json === true);
     process.exitCode = result.code;
   } catch (error) {
-    const usage = error instanceof UsageError || error instanceof SyntaxError || error instanceof SpecError || error instanceof TypeError && !(error instanceof BlockedError);
+    const usage = error instanceof UsageError || error instanceof PathError || error instanceof SyntaxError || error instanceof SpecError || error instanceof TypeError && !(error instanceof BlockedError);
     const missing = error instanceof MissingRunError;
     const code = usage ? 2 : missing ? 4 : error instanceof BlockedError || error instanceof Error && error.name === 'BlockedError' ? 3 : 1;
     const message = error instanceof Error ? error.message : 'Command failed';

@@ -2,6 +2,7 @@ import { closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync, openSync, re
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { join, resolve } from 'node:path';
+import { confinePath } from '../sandbox/paths.ts';
 import { performance } from 'node:perf_hooks';
 import { setTimeout as delay } from 'node:timers/promises';
 import { DatabaseSync } from 'node:sqlite';
@@ -27,6 +28,7 @@ function appendLine(path: string, text: string): void {
 }
 function publish(out: string, destination?: string): void {
   if (!destination) return;
+  destination = confinePath(destination, 'shift publish directory');
   mkdirSync(destination, { recursive: true, mode: 0o700 });
   for (const name of ['shift.log', 'shift.ndjson', 'morning-report.md', 'morning-report.json', 'shift-summary.json', 'state.json']) {
     const source = join(out, name);
@@ -63,7 +65,7 @@ function resultOf(child: ChildResult): { status: string; verdict?: string } | un
 }
 async function resumeAfterLease(runId: string, home: string, mode: string): Promise<ChildResult> {
   const deadline = performance.now() + 360_000;
-  const journalPath = join(home, 'journal.db');
+  const journalPath = confinePath(join(home, 'journal.db'), 'journal database path');
   while (existsSync(journalPath) && performance.now() < deadline) {
     const db = new DatabaseSync(journalPath, { readOnly: true });
     let expiresAt: string | undefined;
@@ -83,7 +85,7 @@ function readFacts(home: string, runId: string) {
     const checksValue = (verify?.data as { result?: { content?: { checks?: unknown } } } | undefined)?.result?.content?.checks;
     const checks = Array.isArray(checksValue) ? checksValue as { outcome?: string }[] : [];
     const modelCalls = events.filter((event) => event.kind === 'workflow.step.finished' && ['planner', 'recovery', 'diagnoser', 'repair_brief', 'reporter'].includes(String((event.data as { nodeId?: unknown }).nodeId))).length;
-    const spec = JSON.parse(readFileSync(join(home, 'runs', runId, 'spec.json'), 'utf8')) as { allowedOperations?: string[] };
+    const spec = JSON.parse(readFileSync(confinePath(join(home, 'runs', runId, 'spec.json'), 'run spec path'), 'utf8')) as { allowedOperations?: string[] };
     const recoveryTools = new Set(['validate_backup', 'restore_snapshot', 'apply_recipe', 'start_service', 'order_flow', 'cleanup']);
     const unauthorizedOperations = operations.filter((operation) => recoveryTools.has(operation.tool) && !spec.allowedOperations?.includes(operation.tool)).length;
     return { operations, checksPassed: checks.filter((check) => check.outcome === 'pass').length, checksTotal: checks.length,
@@ -173,7 +175,9 @@ function loadState(path: string, id: string): State {
 }
 export async function runShift(options: ShiftOptions): Promise<ReturnType<typeof summary>> {
   if (!Number.isFinite(options.hours) || options.hours <= 0 || !Number.isFinite(options.intervalMin) || options.intervalMin <= 0) throw new RangeError('hours and intervalMin must be positive');
-  options = { ...options, out: resolve(options.out) };
+  if (options.mode !== undefined && options.mode !== 'local' && options.mode !== 'live') throw new TypeError('mode must be local or live');
+  if (options.id !== undefined && !/^[A-Za-z0-9_-]{1,128}$/.test(options.id)) throw new TypeError('id must contain only letters, digits, underscores, or hyphens');
+  options = { ...options, out: confinePath(options.out, 'shift output directory'), ...(options.publishDir ? { publishDir: confinePath(options.publishDir, 'shift publish directory') } : {}) };
   mkdirSync(options.out, { recursive: true, mode: 0o700 });
   const id = options.id ?? randomUUID();
   const state = loadState(join(options.out, 'state.json'), id);

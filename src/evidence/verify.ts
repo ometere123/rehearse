@@ -1,8 +1,9 @@
 import { lstatSync, readFileSync, readdirSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { canonicalJson, digestJson, sha256 } from '../domain/canonical.ts';
+import { canonicalJson, compareCodeUnits, digestJson, sha256 } from '../domain/canonical.ts';
 import { validateSpec, specHash as calculateSpecHash } from '../domain/spec.ts';
 import { deriveVerdict, type CheckResult } from '../verify/oracle.ts';
+import { confinePath } from '../sandbox/paths.ts';
 
 export interface VerifyExpectation { runId?: string; specHash?: string; revision?: string }
 export interface VerifyResult { ok: boolean; verdict: string; problems: string[] }
@@ -26,7 +27,7 @@ function filesUnder(root: string, current = root): string[] {
     else if (stat.isFile()) files.push(relative(root, path).split(sep).join('/'));
     else throw new Error(`unsupported filesystem entry: ${relative(root, path)}`);
   }
-  return files.sort();
+  return files.sort(compareCodeUnits);
 }
 
 function safeArtifactPath(root: string, name: string): string | undefined {
@@ -88,7 +89,9 @@ function rederiveVerdict(
 export function verifyBundle(dir: string, expected: VerifyExpectation = {}): VerifyResult {
   const problems: string[] = [];
   let verdict = 'unknown';
-  const root = resolve(dir);
+  let root: string;
+  try { root = confinePath(dir, 'evidence bundle directory'); }
+  catch (error) { return { ok: false, verdict, problems: [error instanceof Error ? error.message : 'Invalid bundle path'] }; }
   try {
     if (lstatSync(root).isSymbolicLink() || !lstatSync(root).isDirectory()) throw new Error('bundle root must be a real directory');
     const manifestPath = join(root, 'manifest.json');
@@ -123,7 +126,7 @@ export function verifyBundle(dir: string, expected: VerifyExpectation = {}): Ver
       } catch { problems.push(`artifact is missing or unreadable: ${entry.path}`); }
     }
     const actual = filesUnder(root);
-    const expectedFiles = [...listed, 'manifest.json', 'receipt.json'].sort();
+    const expectedFiles = [...listed, 'manifest.json', 'receipt.json'].sort(compareCodeUnits);
     for (const name of expectedFiles) if (!actual.includes(name)) problems.push(`missing file: ${name}`);
     for (const name of actual) if (!expectedFiles.includes(name)) problems.push(`unexpected file: ${name}`);
     if (sha256(readFileSync(manifestPath)) !== receipt.manifestSha256) problems.push('receipt manifest hash mismatch');
@@ -189,7 +192,9 @@ export function verifyBundle(dir: string, expected: VerifyExpectation = {}): Ver
 
     const checksValue = jsonValues.get('checks.json');
     const checks = isRecord(checksValue) && Array.isArray(checksValue.checks) ? checksValue.checks as CheckResult[] : [];
-    const refused = isRecord(checksValue) && checksValue.refused === true;
+    const refused = (isRecord(checksValue) && checksValue.refused === true) ||
+      (effects.some((item) => item.tool === 'validate_backup' && item.status === 'failed') &&
+        !effects.some((item) => item.tool === 'restore_snapshot' && item.status === 'committed'));
     const qualityValue = jsonValues.get('quality.json');
     const quality = isRecord(qualityValue) ? qualityValue : {};
     const reportValue = jsonValues.get('report.json');
@@ -202,7 +207,7 @@ export function verifyBundle(dir: string, expected: VerifyExpectation = {}): Ver
       problems.push('receipt identity fields do not match manifest');
     }
     const receiptKeys = ['receiptVersion', 'runId', 'scope', 'specHash', 'revision', 'mode', 'startedAt', 'endedAt', 'checkpoints', 'manifestSha256', 'checks', 'verdict', 'limitations'];
-    if (!equalJson(Object.keys(receipt).sort(), receiptKeys.sort())) problems.push('receipt fields are invalid');
+    if (!equalJson(Object.keys(receipt).sort(compareCodeUnits), receiptKeys.sort(compareCodeUnits))) problems.push('receipt fields are invalid');
     if (receipt.receiptVersion !== 1 || receipt.scope !== 'synthetic reference workload only') problems.push('receipt metadata is invalid');
     if (receipt.manifestSha256 !== sha256(manifestText)) problems.push('receipt manifest hash mismatch');
     if (receipt.startedAt !== runRecord.createdAt || receipt.endedAt !== runRecord.endedAt) problems.push('receipt timestamps do not match run record');

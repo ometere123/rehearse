@@ -1,10 +1,10 @@
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
-import { canonicalJson, digestJson, sha256 } from '../domain/canonical.ts';
+import { canonicalJson, compareCodeUnits, digestJson, sha256 } from '../domain/canonical.ts';
 import { validateSpec, specHash } from '../domain/spec.ts';
 import { openJournal } from '../journal/journal.ts';
-import type { CheckResult } from '../verify/oracle.ts';
-import { resolveInside } from '../sandbox/paths.ts';
+import { deriveVerdict, type CheckResult } from '../verify/oracle.ts';
+import { confinePath, resolveInside } from '../sandbox/paths.ts';
 import { createRunReport, renderRunReport } from '../report/report.ts';
 import { redact, scanForSecrets } from './redact.ts';
 
@@ -40,7 +40,7 @@ function listFiles(root: string, current = root): string[] {
     else if (stat.isFile()) paths.push(path.slice(root.length + 1).split('\\').join('/'));
     else throw new Error(`Unsupported file in export bundle: ${path}`);
   }
-  return paths.sort();
+  return paths.sort(compareCodeUnits);
 }
 
 function bundleArtifacts(stage: string): ArtifactEntry[] {
@@ -51,12 +51,14 @@ function bundleArtifacts(stage: string): ArtifactEntry[] {
 }
 
 export function exportRun(runId: string, outDir: string, home: string): void {
-  const runDir = resolveInside(resolve(home, 'runs'), runId);
+  const safeHome = confinePath(home, 'home directory');
+  const safeOut = confinePath(outDir, 'export output directory');
+  const runDir = resolveInside(resolve(safeHome, 'runs'), runId);
   if (!existsSync(runDir) || !lstatSync(runDir).isDirectory()) throw new Error(`Run directory not found: ${runId}`);
   const sourceLeaks = scanForSecrets(runDir);
   if (sourceLeaks.length) throw new Error(`Refusing to export run with secret-bearing files: ${sourceLeaks.join(', ')}`);
 
-  const journal = openJournal(resolve(home, 'journal.db'));
+  const journal = openJournal(resolve(safeHome, 'journal.db'));
   let stage: string | undefined;
   try {
     const run = journal.getRun(runId);
@@ -74,13 +76,15 @@ export function exportRun(runId: string, outDir: string, home: string): void {
     const checksNode = nodeContent(events, 'verify') as { checks?: unknown } | undefined;
     const checks = Array.isArray(checksNode?.checks) ? checksNode.checks as CheckResult[] : [];
     const validation = nodeContent(events, 'validate') as { refused?: unknown } | undefined;
-    const refused = validation?.refused === true;
+    const refused = validation?.refused === true ||
+      (operations.some((item) => item.tool === 'validate_backup' && item.status === 'failed') &&
+        !operations.some((item) => item.tool === 'restore_snapshot' && item.status === 'committed'));
     const qualityValue = nodeContent(events, 'quality');
     const quality = qualityValue && typeof qualityValue === 'object' && !Array.isArray(qualityValue)
       ? qualityValue as Record<string, unknown> : { state: 'unknown', reason: 'Quality gate was not run' };
     const candidatePath = resolveInside(runDir, 'artifacts', 'candidate.sql');
     const candidate = existsSync(candidatePath) ? readFileSync(candidatePath, 'utf8') : undefined;
-    const out = resolve(outDir);
+    const out = safeOut;
     if (existsSync(out)) throw new Error(`Output already exists: ${out}`);
     mkdirSync(dirname(out), { recursive: true });
     stage = mkdtempSync(join(dirname(out), `.${basename(out)}-`));
@@ -126,7 +130,7 @@ export function exportRun(runId: string, outDir: string, home: string): void {
       checkpoints: checkpoints.length, manifestSha256: sha256(readFileSync(join(stage, 'manifest.json'))),
       checks: { pass: checks.filter((item) => item.outcome === 'pass').length, fail: checks.filter((item) => item.outcome === 'fail').length,
         unknown: checks.filter((item) => item.outcome === 'unknown').length },
-      verdict: run.verdict ?? 'unknown', limitations: report.limitations,
+      verdict: refused || deriveVerdict(checks) === 'unknown' ? 'blocked' : run.verdict ?? 'unknown', limitations: report.limitations,
     };
     writeCanonical(join(stage, 'receipt.json'), receipt);
     const leaks = scanForSecrets(stage);

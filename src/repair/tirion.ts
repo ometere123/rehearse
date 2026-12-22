@@ -5,7 +5,7 @@ import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { BudgetMeter } from '../budget/meter.ts';
 import type { RecoverySpec } from '../domain/spec.ts';
-import { sha256 } from '../domain/canonical.ts';
+import { compareCodeUnits, sha256 } from '../domain/canonical.ts';
 import type { CheckResult, } from '../verify/oracle.ts';
 import { checkRecipe } from '../recipe/policy.ts';
 import type { RepairResult } from '../crew/ports.ts';
@@ -135,7 +135,7 @@ export function createTirionRepair(options: TirionOptions) {
         options.budget.recordCost(input.runId, 'tirion', options.model,
           parsed.costUsd === undefined ? COST_LIMIT_MICROS : Math.max(0, Math.round(costUsd * 1_000_000)));
         const status = await spawnCaptured('/usr/bin/git', ['status', '--porcelain', '--untracked-files=all'], repo, { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: repo }, 15_000);
-        const changedPaths = status.stdout.split(/\r?\n/).filter(Boolean).map((line) => line.slice(3)).filter(Boolean).sort();
+        const changedPaths = status.stdout.split(/\r?\n/).filter(Boolean).map((line) => line.slice(3)).filter(Boolean).sort(compareCodeUnits);
         const candidate = await readFile(join(repo, 'recipe.sql'), 'utf8');
         const diffResult = await spawnCaptured('/usr/bin/git', ['diff', 'HEAD', '--no-ext-diff', '--', 'recipe.sql'], repo, { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: repo }, 15_000);
         const diff = diffResult.stdout;

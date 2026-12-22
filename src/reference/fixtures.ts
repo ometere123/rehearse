@@ -2,7 +2,7 @@ import { mkdirSync, openSync, closeSync, writeSync, unlinkSync, readFileSync } f
 import { DatabaseSync } from 'node:sqlite';
 import { digestJson, sha256 } from '../domain/canonical.ts';
 import type { Operation, RecoverySpec } from '../domain/spec.ts';
-import { resolveInside } from '../sandbox/paths.ts';
+import { confinePath, resolveInside } from '../sandbox/paths.ts';
 import { businessDigest, readBusinessData } from './data.ts';
 import { createSchemaV1, createSchemaV2 } from './schema.ts';
 
@@ -19,7 +19,7 @@ function random(seed: number): () => number {
 }
 
 function createDatabase(path: string, version: 1 | 2, clock: string, seed: number, orderCount: number): void {
-  const database = new DatabaseSync(path);
+  const database = new DatabaseSync(confinePath(path, 'fixture database path'));
   try {
     if (version === 1) createSchemaV1(database); else createSchemaV2(database);
     const prices = [1999, 29, 435, 115, 799, 1250];
@@ -56,6 +56,7 @@ function createDatabase(path: string, version: 1 | 2, clock: string, seed: numbe
 export function generateFixture(input: FixtureInput): GeneratedFixture {
   if (!Number.isSafeInteger(input.seed)) throw new RangeError('seed must be a safe integer');
   if (Number.isNaN(Date.parse(input.referenceClock))) throw new TypeError('referenceClock must be a valid date');
+  input = { ...input, dir: confinePath(input.dir, 'fixture directory') };
   mkdirSync(input.dir, { recursive: true });
   const backupPath = resolveInside(input.dir, 'backup.db');
   const sourcePath = resolveInside(input.dir, 'source.db');

@@ -18,7 +18,7 @@ after(() => { if (root) rmSync(root, { recursive: true, force: true }); });
 
 function cli(args: string[]) {
   return spawnSync(process.execPath, ['src/cli.ts', ...args], {
-    cwd: resolve('.'), encoding: 'utf8', env: process.env,
+    cwd: resolve('.'), encoding: 'utf8', env: { ...process.env, REHEARSE_ALLOWED_ROOT: undefined },
   });
 }
 
@@ -55,6 +55,12 @@ test('fixture, status, report, export, verify and version commands are usable', 
   assert.equal(missingResume.status, 4);
   assert.equal(cli(['--version']).status, 0);
   assert.equal(cli(['--help']).status, 0);
+});
+
+test('confined path failures use the usage exit code 2', () => {
+  const result = cli(['verify', '/etc/passwd', '--json']);
+  assert.equal(result.status, 2, result.stderr || result.stdout);
+  assert.equal((JSON.parse(result.stdout) as { code: number }).code, 2);
 });
 
 test('invalid spec input uses the usage exit code 2', () => {

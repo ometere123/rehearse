@@ -11,7 +11,7 @@ import { startService } from '../src/reference/service.ts';
 import { checkRecipe } from '../src/recipe/policy.ts';
 import { deriveVerdict, verifyRestore } from '../src/verify/oracle.ts';
 import { applyRecipe } from '../src/recipe/apply.ts';
-import { PathError, resolveInside } from '../src/sandbox/paths.ts';
+import { confinePath, PathError, resolveInside } from '../src/sandbox/paths.ts';
 
 const folders: string[] = [];
 afterEach(() => { for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true }); });
@@ -121,6 +121,19 @@ test('recipe policy and sandbox paths reject dangerous input', () => {
   const root = folder();
   assert.throws(() => resolveInside(root, '../escape'), PathError);
   assert.throws(() => resolveInside(root, '/absolute'), PathError);
+  const allowedRoot = process.env.REHEARSE_ALLOWED_ROOT;
+  delete process.env.REHEARSE_ALLOWED_ROOT;
+  try {
+    assert.equal(confinePath(root, 'test path'), root);
+    assert.equal(confinePath(join(tmpdir(), 'rehearse-confined-path'), 'test path'), join(tmpdir(), 'rehearse-confined-path'));
+    assert.throws(() => confinePath('/etc/passwd', 'test path'), PathError);
+    assert.throws(() => confinePath('', 'test path'), PathError);
+    assert.throws(() => confinePath('bad\0path', 'test path'), PathError);
+    symlinkSync('/etc', join(root, 'escape-link'));
+    assert.throws(() => confinePath(join(root, 'escape-link', 'passwd'), 'test path'), PathError);
+  } finally {
+    if (allowedRoot !== undefined) process.env.REHEARSE_ALLOWED_ROOT = allowedRoot;
+  }
   symlinkSync(tmpdir(), join(root, 'link'));
   assert.throws(() => resolveInside(root, 'link', 'file'), PathError);
 });

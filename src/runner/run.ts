@@ -13,7 +13,7 @@ import { specHash as hashSpec, validateSpec } from '../domain/spec.ts';
 import { digestJson } from '../domain/canonical.ts';
 import { openJournal } from '../journal/journal.ts';
 import { LeaseHeldError, type Lease } from '../journal/types.ts';
-import { resolveInside } from '../sandbox/paths.ts';
+import { confinePath, resolveInside } from '../sandbox/paths.ts';
 import { BudgetMeter, meterProvider } from '../budget/meter.ts';
 import { createRecoveryTools, type RecoveryToolContext } from '../ops/tools.ts';
 import { BlockedError } from '../ops/operation.ts';
@@ -36,13 +36,13 @@ export interface RunOptions { spec?: RecoverySpec; groundTruth?: unknown; dirs?:
 export interface RunResult { runId: string; runDir: string; status: 'passed' | 'failed' | 'blocked' | 'unknown'; verdict: string; output: unknown }
 interface ResumeCheckpoint { checkpoint: never; checkpointId: string }
 
-function dirsFrom(value?: RunDirs): RunDirs & { home: string } { return { ...value, home: resolve(value?.home ?? DEFAULT_HOME) }; }
+function dirsFrom(value?: RunDirs): RunDirs & { home: string } { return { ...value, home: confinePath(value?.home ?? DEFAULT_HOME, 'home directory') }; }
 function backupSource(dirs: RunDirs): string {
   const candidates = [dirs.backupPath, dirs.backupDir ? join(dirs.backupDir, 'backup.db') : undefined, dirs.runDir ? join(dirs.runDir, 'backup.db') : undefined]
     .filter((entry): entry is string => Boolean(entry));
   const found = candidates.find((entry) => existsSync(entry)) ?? candidates[0];
   if (!found) throw new BlockedError('A backupPath must identify the generated backup file');
-  return resolve(found);
+  return confinePath(found, 'backup source path');
 }
 function readJson<T>(path: string): T { return JSON.parse(readFileSync(path, 'utf8')) as T; }
 function writeJson(path: string, value: unknown): void { writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 }); }
@@ -199,7 +199,7 @@ async function executeRun(args: ExecuteArgs): Promise<RunResult> {
   }
 }
 export async function waitForExpiredLease(journalPath: string, runId: string): Promise<void> {
-  const database = new DatabaseSync(journalPath, { readOnly: true });
+  const database = new DatabaseSync(confinePath(journalPath, 'journal database path'), { readOnly: true });
   let expiresAt: string | undefined;
   let holder: string | undefined;
   try {
@@ -238,7 +238,7 @@ export async function startRun(input: { spec: RecoverySpec; groundTruth: unknown
   if (existsSync(source)) copyFileSync(source, backupPath);
   writeJson(resolveInside(runDir, 'spec.json'), spec);
   writeJson(resolveInside(runDir, 'truth.json'), input.groundTruth);
-  const recipeSource = input.recipePath ?? resolve(sourceRoot, 'fixtures/recipes/orders-v1-to-v2.defective.sql');
+  const recipeSource = confinePath(input.recipePath ?? resolve(sourceRoot, 'fixtures/recipes/orders-v1-to-v2.defective.sql'), 'recipe file');
   const recipe = readFileSync(recipeSource, 'utf8');
   writeFileSync(resolveInside(runDir, 'recipe.sql'), recipe, { mode: 0o600 });
   const journalPath = join(dirs.home, 'journal.db');
@@ -251,6 +251,7 @@ export async function startRun(input: { spec: RecoverySpec; groundTruth: unknown
 }
 
 export async function resumeRun(runId: string, options: RunOptions = {}): Promise<RunResult> {
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(runId)) throw new TypeError('runId must contain only letters, digits, underscores, or hyphens');
   const dirs = dirsFrom(options.dirs);
   const runDir = resolveInside(join(dirs.home, 'runs'), runId);
   const storedSpec = readJson<RecoverySpec>(resolveInside(runDir, 'spec.json'));

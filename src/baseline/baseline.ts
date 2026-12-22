@@ -1,6 +1,7 @@
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { confinePath } from '../sandbox/paths.ts';
 import { DatabaseSync } from 'node:sqlite';
 import { generateFixture } from '../reference/fixtures.ts';
 import { applyRecipe } from '../recipe/apply.ts';
@@ -56,7 +57,7 @@ function markdown(rows: Result[], seeds: number): string {
 }
 export async function runBaseline(options: BaselineOptions): Promise<{ seeds: number; denominator: number; counts: Record<string, number>; rows: Result[] }> {
   if (!Number.isSafeInteger(options.seeds) || options.seeds < 1 || options.seeds > 1000) throw new RangeError('seeds must be an integer between 1 and 1000');
-  const out = resolve(options.out);
+  const out = confinePath(options.out, 'baseline output directory');
   mkdirSync(out, { recursive: true, mode: 0o700 });
   const rows: Result[] = [];
   for (let seed = 1; seed <= options.seeds; seed += 1) {
