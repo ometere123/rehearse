@@ -881,8 +881,68 @@
       "startedAt": "2026-12-22T06:43:45.521Z",
       "endedAt": "2026-12-22T06:43:54.926Z",
       "durationMs": 9405
+    },
+    {
+      "index": 34,
+      "scenario": "S1",
+      "runId": "eee0d156-3d3c-4f1d-beb2-30b26b77e720",
+      "status": "passed",
+      "verdict": "passed_with_candidate",
+      "checksPassed": 8,
+      "checksTotal": 10,
+      "candidateChecks": {
+        "passed": 30,
+        "total": 30
+      },
+      "resumed": false,
+      "duplicateEffects": 0,
+      "modelCalls": 9,
+      "tirionSessions": 1,
+      "cost": 0.002271,
+      "asExpected": true,
+      "falsePass": false,
+      "unverifiedPass": false,
+      "unauthorizedOperations": 0,
+      "deterministic": false,
+      "candidate": "accepted",
+      "sonar": {
+        "state": "passed",
+        "revision": "2db61edfd162bf45f06a5f21b544396b65be5d36"
+      },
+      "startedAt": "2026-12-22T06:48:45.520Z",
+      "endedAt": "2026-12-22T06:49:37.198Z",
+      "durationMs": 51678
+    },
+    {
+      "index": 35,
+      "scenario": "S3",
+      "runId": "548cef36-1e68-453b-a778-a9cf1e92f4d6",
+      "status": "passed",
+      "verdict": "passed",
+      "checksPassed": 10,
+      "checksTotal": 10,
+      "resumed": true,
+      "duplicateEffects": 0,
+      "modelCalls": 7,
+      "tirionSessions": 0,
+      "cost": 0.000338,
+      "asExpected": true,
+      "falsePass": false,
+      "unverifiedPass": false,
+      "unauthorizedOperations": 0,
+      "deterministic": false,
+      "startedAt": "2026-12-22T06:53:45.519Z",
+      "endedAt": "2026-12-22T06:54:09.870Z",
+      "durationMs": 24351,
+      "signal": "SIGKILL",
+      "pid": 15488,
+      "resumedPid": 15555,
+      "processStartedAt": [
+        "2026-12-22T06:53:45.523Z",
+        "2026-12-22T06:54:02.339Z"
+      ]
     }
   ],
-  "nextCycle": 34,
+  "nextCycle": 36,
   "gaps": []
 }
