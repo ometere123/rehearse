@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+.rehearse/
+*.db
+*.db-wal
+*.db-shm
+.env*
+!.env.example
+.scannerwork/
+.tirion/
+*.tgz

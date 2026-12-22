@@ -1,0 +1,37 @@
+{
+  "name": "rehearse",
+  "version": "0.1.0",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "bin": {
+    "rehearse": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "fixtures",
+    "README.md",
+    "LICENSE"
+  ],
+  "dependencies": {
+    "@future-agi/omega-core": "1.9.0"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3",
+    "@types/node": "^22",
+    "eslint": "^10",
+    "@eslint/js": "^10",
+    "typescript-eslint": "^8.77.0",
+    "@sonar/scan": "5.1.0",
+    "playwright": "1.63.0"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "coverage": "node -e \"require('node:fs').mkdirSync('coverage',{recursive:true})\" && node --test --experimental-test-coverage --test-coverage-include=src/** --test-coverage-include=scripts/** --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \"test/**/*.test.ts\"",
+    "build": "tsc -p tsconfig.build.json"
+  }
+}
