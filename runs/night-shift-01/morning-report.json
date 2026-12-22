@@ -2,7 +2,7 @@
   "id": "night-shift-01",
   "startedAt": "2026-12-22T04:03:45.518Z",
   "segment": 1,
-  "consecutiveSeconds": 4501,
+  "consecutiveSeconds": 4809,
   "cycles": [
     {
       "index": 1,
@@ -431,15 +431,37 @@
       "problems": [
         "Run outcome: blocked (unknown)"
       ]
+    },
+    {
+      "index": 17,
+      "scenario": "S0",
+      "runId": "95870fc1-76f9-4d22-894d-cbc5dfc94984",
+      "status": "passed",
+      "verdict": "passed",
+      "checksPassed": 10,
+      "checksTotal": 10,
+      "resumed": false,
+      "duplicateEffects": 0,
+      "modelCalls": 6,
+      "tirionSessions": 0,
+      "cost": 0.000333,
+      "asExpected": true,
+      "falsePass": false,
+      "unverifiedPass": false,
+      "unauthorizedOperations": 0,
+      "deterministic": false,
+      "startedAt": "2026-12-22T05:23:45.519Z",
+      "endedAt": "2026-12-22T05:23:55.267Z",
+      "durationMs": 9748
     }
   ],
   "summary": {
     "startedAt": "2026-12-22T04:03:45.518Z",
-    "endedAt": "2026-12-22T05:18:47.092Z",
-    "consecutiveSeconds": 4501,
+    "endedAt": "2026-12-22T05:23:55.390Z",
+    "consecutiveSeconds": 4809,
     "segments": 1,
     "cyclesByStatus": {
-      "passed": 12,
+      "passed": 13,
       "blocked": 4
     },
     "falsePasses": 0,
@@ -448,9 +470,9 @@
     "unauthorizedOperations": 0,
     "humanInterventions": 0,
     "stopped": null,
-    "modelCalls": 93,
+    "modelCalls": 99,
     "tirionSessions": 4,
-    "cost": 0.010905999999999999
+    "cost": 0.011238999999999999
   },
   "gaps": []
 }
