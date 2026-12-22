@@ -941,8 +941,86 @@
         "2026-12-22T06:53:45.523Z",
         "2026-12-22T06:54:02.339Z"
       ]
+    },
+    {
+      "index": 36,
+      "scenario": "S2",
+      "runId": "b32aef56-e96b-4c14-b811-5f6624483b26",
+      "status": "blocked",
+      "verdict": "unknown",
+      "checksPassed": 0,
+      "checksTotal": 0,
+      "resumed": false,
+      "duplicateEffects": 0,
+      "modelCalls": 0,
+      "tirionSessions": 0,
+      "cost": 0,
+      "asExpected": true,
+      "falsePass": false,
+      "unverifiedPass": false,
+      "unauthorizedOperations": 0,
+      "deterministic": false,
+      "startedAt": "2026-12-22T06:58:45.519Z",
+      "endedAt": "2026-12-22T06:58:48.188Z",
+      "durationMs": 2669,
+      "problems": [
+        "Run outcome: blocked (unknown)"
+      ]
+    },
+    {
+      "index": 37,
+      "scenario": "S0",
+      "runId": "693e474c-7021-4da4-8ffd-733a2f647a33",
+      "status": "passed",
+      "verdict": "passed",
+      "checksPassed": 10,
+      "checksTotal": 10,
+      "resumed": false,
+      "duplicateEffects": 0,
+      "modelCalls": 6,
+      "tirionSessions": 0,
+      "cost": 0.000325,
+      "asExpected": true,
+      "falsePass": false,
+      "unverifiedPass": false,
+      "unauthorizedOperations": 0,
+      "deterministic": false,
+      "startedAt": "2026-12-22T07:03:45.519Z",
+      "endedAt": "2026-12-22T07:03:54.748Z",
+      "durationMs": 9229
+    },
+    {
+      "index": 38,
+      "scenario": "S1",
+      "runId": "002acd29-9565-4262-b18f-b646702ac552",
+      "status": "passed",
+      "verdict": "passed_with_candidate",
+      "checksPassed": 8,
+      "checksTotal": 10,
+      "candidateChecks": {
+        "passed": 30,
+        "total": 30
+      },
+      "resumed": false,
+      "duplicateEffects": 0,
+      "modelCalls": 9,
+      "tirionSessions": 1,
+      "cost": 0.001967,
+      "asExpected": true,
+      "falsePass": false,
+      "unverifiedPass": false,
+      "unauthorizedOperations": 0,
+      "deterministic": false,
+      "candidate": "accepted",
+      "sonar": {
+        "state": "passed",
+        "revision": "8a526b00d69e4d08e7f9acf93ae580e5df02c6f0"
+      },
+      "startedAt": "2026-12-22T07:08:45.519Z",
+      "endedAt": "2026-12-22T07:09:44.455Z",
+      "durationMs": 58936
     }
   ],
-  "nextCycle": 36,
+  "nextCycle": 39,
   "gaps": []
 }
