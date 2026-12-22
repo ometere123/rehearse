@@ -151,6 +151,7 @@ async function agentsDemo(page, home, mode, base) {
   try {
     while (Date.now() < deadline) {
       await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
+      await page.locator('.workflow-nodes li').last().evaluate((step) => step.scrollIntoView({ block: 'end', behavior: 'instant' })).catch(() => {});
       if (await Promise.race([finished.then(() => true), delay(0).then(() => false)])) break;
       await delay(3000);
     }

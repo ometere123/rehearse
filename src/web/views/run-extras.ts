@@ -41,5 +41,6 @@ export function heartbeat(active: boolean, leaseExpiresAt?: string): string {
   const last = leaseExpiresAt ? Date.parse(leaseExpiresAt) - 15_000 : Number.NaN;
   const message = Number.isFinite(last) && Date.now() - last <= 30000
     ? 'Run is active; journal lease heartbeat is current.' : 'STALE · heartbeat unavailable or older than 30 seconds.';
-  return `<p class="error">${esc(message)}</p>`;
+  const style = message.startsWith('STALE') ? 'error' : 'info';
+  return `<p class="${style}">${esc(message)}</p>`;
 }

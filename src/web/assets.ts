@@ -65,6 +65,7 @@ tbody tr:hover { background:var(--soft); }
 .diff-added { color:var(--pass); background:color-mix(in srgb,var(--pass) 9%,transparent); }
 .diff-removed { color:var(--failed); background:color-mix(in srgb,var(--failed) 8%,transparent); }
 .error { background:color-mix(in srgb,var(--failed) 9%,var(--panel)); border-radius:16px; padding:16px 20px; }
+.info { color:var(--accent); background:color-mix(in srgb,var(--accent) 9%,var(--panel)); border-radius:16px; padding:16px 20px; }
 .verdict { border:0; }
 .verdict-banner { border-radius:10px; padding:10px 14px; background:var(--soft); }
 .verdict.passed .verdict-banner { background:color-mix(in srgb,var(--pass) 10%,var(--panel)); }
