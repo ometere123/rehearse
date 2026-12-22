@@ -20,6 +20,13 @@ function readRecord(path: string): RecordValue | undefined {
   try { return record(JSON.parse(readText(path) ?? '') as unknown); } catch { return undefined; }
 }
 
+/** A summary with an end time and no stop signal covers a shift that nobody cut short. */
+function shiftState(summary: RecordValue): string {
+  if (summary.stopped) return `Stopped: ${esc(summary.stopped)}`;
+  if (typeof summary.endedAt !== 'string') return 'In progress';
+  return `Not stopped early · recorded until ${esc(summary.endedAt.slice(0, 16).replace('T', ' '))} UTC`;
+}
+
 export function shiftView(directory: string, id: string): string | undefined {
   try {
     const stat = lstatSync(directory);
@@ -43,7 +50,7 @@ export function shiftView(directory: string, id: string): string | undefined {
     esc(`${cycle.checksPassed ?? 'unknown'}/${cycle.checksTotal ?? 'unknown'}`),
     esc(cycle.duplicateEffects ?? 'unknown'),
   ]);
-  const state = summary.stopped ? `Stopped: ${esc(summary.stopped)}` : 'In progress';
+  const state = shiftState(summary);
   const content = `<section class="panel"><h2>Shift status</h2><p>${state}</p>
     <p>Segments: ${esc(summary.segments ?? 'unknown')} · consecutive seconds:
     ${esc(summary.consecutiveSeconds ?? 'unknown')}</p>

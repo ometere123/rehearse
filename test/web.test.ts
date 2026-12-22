@@ -237,6 +237,12 @@ test('all server-rendered routes have source labels, synthetic scope and securit
   assert.match(shiftBody, /Supervisor notes/);
   assert.match(shiftBody, /&lt;script&gt;/);
   assert.doesNotMatch(shiftBody, /<script>must stay text/);
+  const recordShift = async (summary: object): Promise<string> => {
+    writeFileSync(join(evidence, 'shift-01', 'shift-summary.json'), JSON.stringify(summary));
+    return (await request('/reports/shift/shift-01')).text();
+  };
+  assert.match(await recordShift({ stopped: null, endedAt: '2026-12-22T10:33:45.519Z' }), /Not stopped early · recorded until 2026-12-22 10:33 UTC/);
+  assert.match(await recordShift({ stopped: 'SIGTERM', endedAt: '2026-12-22T10:33:45.519Z' }), /Stopped: SIGTERM/);
   assert.equal((await request('/reports/shift/missing-id')).status, 404);
   const css = await request('/style.css');
   assert.equal(css.status, 200);
