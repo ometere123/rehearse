@@ -223,6 +223,7 @@ test('finished live client output includes summaries, restart groups and bounded
   assert.ok(LIVE_JS.includes("heading.textContent='Process '+process"));
   assert.match(LIVE_JS, /Killed with SIGKILL, right after the restore/);
   assert.match(LIVE_JS, /Resumed from checkpoint/);
+  assert.ok(LIVE_JS.includes("if(killed&&step.process===1&&status==='started')status='interrupted'"));
   assert.match(LIVE_JS, /Refused\. No agent and no restore ran\./);
   assert.match(LIVE_JS, /1 restore · 1 order · nothing done twice/);
   assert.match(LIVE_JS, /Reporter agent wrote/);

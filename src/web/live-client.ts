@@ -17,7 +17,8 @@ export const LIVE_JS = `document.addEventListener('DOMContentLoaded',()=>{
   function makeStep(step,data){
     const item=document.createElement('li');item.className='live-step';
     let status=step.status||'pending';
-    if(data.scenario==='S3'&&step.process===1&&status==='started')status='interrupted';
+    const killed=(data.phases||[]).some(phase=>phase.includes('Killed (SIGKILL)'));
+    if(killed&&step.process===1&&status==='started')status='interrupted';
     const safeStatus=['started','finished','failed','blocked','retrying','interrupted'].includes(status)?status:'pending';
     item.classList.add('live-step-'+safeStatus);
     const dot=document.createElement('span');dot.className='live-step-dot';dot.setAttribute('aria-hidden','true');item.append(dot);
