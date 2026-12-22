@@ -120,7 +120,7 @@ test('health check responds without evidence or journal access', async () => {
 
 test('all server-rendered routes have source labels, synthetic scope and security headers', async () => {
   const routes = [
-    ['/', 'verified recorded run'], ['/workspace', 'LIVE'], ['/runs', 'LOCAL DETERMINISTIC'],
+    ['/', 'What happened on a real run'], ['/workspace', 'LIVE'], ['/runs', 'LOCAL DETERMINISTIC'],
     [`/runs/${recordedRun}`, 'LOCAL DETERMINISTIC'], [`/runs/${recordedRun}/evidence`, 'LOCAL DETERMINISTIC'],
     [`/reports/${recordedRun}`, 'LOCAL DETERMINISTIC'], ['/reports/shift/shift-01', 'RECORDED REPLAY'],
     ['/judge', 'LOCAL DETERMINISTIC TEST'], ['/docs', 'LOCAL DETERMINISTIC TEST'],
@@ -155,11 +155,18 @@ test('all server-rendered routes have source labels, synthetic scope and securit
   assert.match(styles, /aria-current/);
   const homeResponse = await request('/');
   const homeBody = await homeResponse.text();
-  assert.match(homeBody, /Five-step method/);
-  assert.match(homeBody, /LOCAL DETERMINISTIC · sandbox fixture/);
-  assert.match(homeBody, /exit 0/i);
+  assert.match(homeBody, /What happened on a real run/);
+  assert.match(homeBody, /No verified recorded S1 bundle is available/);
+  assert.match(homeBody, /Four situations it rehearses/);
+  assert.match(homeBody, /How a night goes/);
+  assert.match(homeBody, /Why exit 0 is not proof/);
+  assert.match(homeBody, /9<\/strong>\s*<span>shift cycles recorded/);
+  assert.match(homeBody, /1<\/strong>\s*<span>recorded bundles that verify/);
   assert.match(homeBody, /<svg class="mark"/);
   assert.match(homeBody, /Open shift report/);
+  assert.match(homeBody, /Open the evidence/);
+  assert.match(homeBody, /github.com\/ometere123\/rehearse/);
+  assert.match(homeBody, /SonarQube dashboard/);
   const runsBody = await (await request('/runs')).text();
   assert.match(runsBody, /Open shift report/);
   const judgeBody = await (await request('/judge')).text();
@@ -175,6 +182,28 @@ test('all server-rendered routes have source labels, synthetic scope and securit
   assert.match(scriptBody, /createElement\('a'\)/);
   assert.match(scriptBody, /data-operation-tool/);
   assert.doesNotMatch(scriptBody, /\.innerHTML\s*=/);
+});
+
+test('landing repair story renders only verified S1 evidence details', async () => {
+  const storyRoot = join(root, 's1-story-evidence');
+  mkdirSync(storyRoot, { recursive: true });
+  cpSync(join('evidence', 'recorded', 'live-s1-repair'), join(storyRoot, 'live-s1-repair'), { recursive: true });
+  const storyServer = await startWebServer({ port: 0, home: join(root, 's1-story-home'), evidence: storyRoot, env: serverEnvironment });
+  try {
+    const response = await fetch(`${storyServer.url}/`);
+    assert.equal(response.status, 200);
+    const body = await response.text();
+    assert.match(body, /Restore exited cleanly/);
+    assert.match(body, /health 200/);
+    assert.match(body, /data_digest, order_total_invariant/);
+    assert.match(body, /CAST\(total AS INTEGER\)/);
+    assert.match(body, /CAST\(ROUND\(total \* 100\) AS INTEGER\)/);
+    assert.match(body, /\+4 more changed lines in this patch/);
+    assert.doesNotMatch(body, /CAST\(price AS INTEGER\)/);
+    assert.match(body, /30\/30 checks passed/);
+    assert.match(body, /SonarQube<\/strong><p>passed/);
+    assert.match(body, /waits for human approval/);
+  } finally { await storyServer.close(); }
 });
 
 test('bundle verification cache invalidates on file changes and additions', async () => {
@@ -465,7 +494,7 @@ test('public mode rate-limits evidence work, cools down runs and caps retained s
     });
     assert.equal((await post('/api/runs', { mode: 'local', scenario: 'S0' })).status, 202);
     assert.equal((await post('/api/runs', { mode: 'local', scenario: 'S0' })).status, 429);
-    for (let count = 0; count < 10; count += 1) {
+    for (let count = 0; count < 30; count += 1) {
       assert.equal((await post('/api/judge/verify', { runId: recordedRun })).status, 200);
     }
     assert.equal((await post('/api/judge/tamper', { runId: recordedRun })).status, 429);

@@ -125,11 +125,23 @@ test('refused restore with no committed effects and no restored database has zer
   } finally { journal.close(); }
   writeFileSync(join(run, 'backup', 'backup.db'), 'corrupt backup');
   rmSync(join(run, 'sandbox', 'restored.db'));
+  const logPath = join(shift, 'shift.ndjson');
+  writeFileSync(logPath, JSON.stringify({ runId: runIds[0], status: 'blocked' }));
   const result = auditCli(shift);
-  const report = JSON.parse(result.stdout) as { runs: { ordersAdded: number | null; idempotencyRowsAdded: number | null }[]; unknown: string[] };
+  const report = JSON.parse(result.stdout) as { runs: { refused: boolean; ordersAdded: number | null }[]; refused: { runId: string; error: string }[]; unknown: string[] };
+  assert.equal(report.runs[0].refused, true);
   assert.equal(report.runs[0].ordersAdded, 0);
-  assert.equal(report.runs[0].idempotencyRowsAdded, 0);
-  assert.ok(report.unknown.some((entry) => entry.includes('backup database')));
+  assert.equal(report.refused[0]?.runId, runIds[0]);
+  assert.match(report.refused[0]?.error ?? '', /backup database/);
+  assert.deepEqual(report.unknown, []);
+
+  const journalWithCommit = new DatabaseSync(join(shift, 'runtime', '01', 'journal.db'));
+  try { journalWithCommit.prepare('INSERT INTO operations VALUES (?, ?, ?, ?)').run(runIds[0], 'order_flow', 'committed', 'executed'); }
+  finally { journalWithCommit.close(); }
+  const committed = JSON.parse(auditCli(shift).stdout) as { runs: { refused: boolean }[]; refused: unknown[]; unknown: string[] };
+  assert.equal(committed.runs[0].refused, false);
+  assert.deepEqual(committed.refused, []);
+  assert.ok(committed.unknown.some((entry) => entry.includes('backup database')));
 });
 
 test('audit succeeds for clean data, writes --out, and fails closed on missing databases', () => {

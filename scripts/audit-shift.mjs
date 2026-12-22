@@ -63,15 +63,18 @@ function valueOrUnknown(fn, reason, unknown) {
   }
 }
 
-function auditRun(root, runtimeName, runId, runDir) {
+function auditRun(root, runtimeName, runId, runDir, blocked) {
   const unknown = [];
   const backupPath = valueOrUnknown(() => safePath(root, runDir, 'backup', 'directory'), `${runId} backup directory`, unknown);
   const sandboxPath = valueOrUnknown(() => safePath(root, runDir, 'sandbox', 'directory'), `${runId} sandbox directory`, unknown);
   const journalPath = valueOrUnknown(() => safePath(root, resolve(root, 'runtime', runtimeName), 'journal.db', 'file'), `${runId} journal`, unknown);
   const before = backupPath
     ? valueOrUnknown(() => readBusinessCounts(safePath(root, backupPath, 'backup.db', 'file')), `${runId} backup database`, unknown) : null;
+  const backupErrors = unknown.filter((entry) => entry.includes(`${runId} backup`));
   const operations = journalPath ? valueOrUnknown(() => readOperations(journalPath, runId), `${runId} operations`, unknown) : null;
   const noCommittedEffects = operations?.restore_snapshot.committed === 0 && operations.order_flow.committed === 0;
+  const refused = blocked && noCommittedEffects && backupErrors.length > 0;
+  if (refused) for (const error of backupErrors) unknown.splice(unknown.indexOf(error), 1);
   const restoredPath = sandboxPath ? resolve(sandboxPath, 'restored.db') : null;
   const restoredMissing = restoredPath !== null && !existsSync(restoredPath);
   const noRestoreOutcome = noCommittedEffects && restoredMissing;
@@ -97,8 +100,10 @@ function auditRun(root, runtimeName, runId, runDir) {
       restore_snapshot: operations.restore_snapshot.dispositions,
       order_flow: operations.order_flow.dispositions,
     } : null,
-    duplicates,
+    duplicates: refused ? 0 : duplicates,
     duplicateEffectsInShift: null,
+    refused,
+    refusedBackupError: refused ? backupErrors.join('; ') : null,
     unknown,
   };
 }
@@ -164,6 +169,7 @@ export function auditShift(shiftDir) {
     byRunId.get(cycle.runId).push(cycle);
   }
   const rows = [];
+  const refused = [];
   let runtimePath;
   try {
     runtimePath = safePath(root, root, 'runtime', 'directory');
@@ -194,9 +200,11 @@ export function auditShift(shiftDir) {
         }
         const runId = runEntry.name;
         const runDir = safePath(root, runsPath, runId, 'directory');
-        const row = auditRun(root, runtimeName, runId, runDir);
-        rows.push(row);
         const shiftRows = byRunId.get(runId) ?? [];
+        const blocked = shiftRows.some((cycle) => cycle.status === 'blocked');
+        const row = auditRun(root, runtimeName, runId, runDir, blocked);
+        rows.push(row);
+        if (row.refused) refused.push({ runId, error: row.refusedBackupError });
         if (shiftRows.length !== 1) {
           disagreements.push(`${runId}: expected exactly one shift.ndjson entry, found ${shiftRows.length}`);
         } else {
@@ -232,6 +240,7 @@ export function auditShift(shiftDir) {
     },
     disagreements,
     unknown,
+    refused,
   };
 }
 

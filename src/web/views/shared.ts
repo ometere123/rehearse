@@ -44,23 +44,25 @@ function mark(): string {
 }
 
 export function page(title: string, source: string, content: string, script = false, pathname = '/'): string {
+  const isHome = pathname === '/';
   const isDetail = /^\/(runs|reports)\/[^/]+/.test(pathname);
   const crumbs = isDetail ? '<p class="breadcrumb"><a href="/runs">Runs</a> / Details</p>' : '';
+  const sourceBadge = source ? `<span class="source">${esc(source)}</span>` : '';
+  const heading = isHome ? '' : `<div class="page-heading"><h1>${esc(title)}</h1>${sourceBadge}</div>`;
   const scripts = '<script src="/app.js" defer></script>' + (script
     ? '<script src="/timeline.js" defer></script><script src="/preview.js" defer></script>' : '');
+  const footer = isHome
+    ? '<footer class="home-footer muted"><span>Synthetic data only · built with Tirion and Omega · supervised by Claude Code</span><span><a href="https://github.com/ometere123/rehearse">GitHub repository</a><a href="https://sonarcloud.io/dashboard?id=ometere123_rehearse">SonarQube dashboard</a></span></footer>'
+    : '<footer class="muted">REHEARSE · Synthetic data only · unknown evidence is not success</footer>';
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#245f9e"><title>${esc(title)} · REHEARSE</title>
-<link rel="stylesheet" href="/style.css"></head><body><a class="skip" href="#main">Skip to content</a>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css"></head><body><a class="skip" href="#main">Skip to content</a>
 <header><div class="headrow"><a class="brand" href="/" aria-label="REHEARSE overview">
-${mark()}<span>REHEARSE</span></a></div>
-<nav class="desktop-nav" aria-label="Main navigation">${navigation(pathname)}</nav>
-<details class="navigation"><summary>Menu</summary>
-<nav aria-label="Mobile navigation">${navigation(pathname)}</nav></details>
-<p class="sidebar-note">Synthetic data only</p></header>
-<main id="main">${crumbs}<div class="page-heading"><h1>${esc(title)}</h1>
-${source ? `<span class="source">${esc(source)}</span>` : ''}</div>${content}</main>
-<footer class="muted">REHEARSE · synthetic data · unknown evidence is not success</footer>${scripts}</body></html>`;
+${mark()}<span>REHEARSE</span></a><nav class="desktop-nav" aria-label="Main navigation">${navigation(pathname)}</nav>
+<a class="header-action" href="/judge">Open the evidence</a></div></header>
+<main id="main" class="${isHome ? 'home-main' : ''}">${crumbs}${heading}${content}</main>
+${footer}${scripts}</body></html>`;
 }
 
 export function htmlError(status: number, title: string, message: string, pathname = '/'): string {

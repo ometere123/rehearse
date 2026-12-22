@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { URL } from 'node:url';
 import { chromium } from 'playwright';
 import { exportRun } from '../src/evidence/export.ts';
 import { generateFixture } from '../src/reference/fixtures.ts';
@@ -59,7 +60,15 @@ try {
   server = await startWebServer({ port: 0, home: join(temporary, 'web-home'), evidence });
   browser = await chromium.launch({ headless: true });
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-  page.on('console', (message) => { if (message.type() === 'error') result.errors.push(message.text()); });
+  page.on('console', (message) => {
+    if (message.type() === 'error' && message.text() !== 'Failed to load resource: the server responded with a status of 404 (Not Found)') result.errors.push(message.text());
+  });
+  page.on('response', (response) => {
+    const pathParts = new URL(response.url()).pathname.split('/');
+    const waitingForRun = response.status() === 404 && pathParts.length === 4 && pathParts[1] === 'api' &&
+      pathParts[2] === 'runs' && /^[a-z0-9-]+$/.test(pathParts[3] ?? '');
+    if (response.status() >= 400 && !waitingForRun) result.errors.push(`${response.status()} ${response.url()}`);
+  });
   page.on('pageerror', (error) => result.errors.push(error.message));
 
   await page.goto(server.url);
@@ -70,6 +79,8 @@ try {
   await keyboardTo(page, 'Tamper a copy and verify again');
   await page.waitForFunction(() => document.querySelector('[role=status]')?.textContent?.includes('Verification rejected'));
   await keyboardTo(page, 'Run S0 sandbox rehearsal');
+  await page.waitForFunction(() => document.querySelector('[data-live-status] a')?.textContent?.includes('Open completed run'), null, { timeout: 30_000 });
+  await keyboardTo(page, 'Open completed run');
   await page.waitForURL(/\/runs\/[a-z0-9-]{6,64}$/, { timeout: 30_000 });
   await keyboardTo(page, 'Morning report');
   await page.waitForURL('**/reports/**');

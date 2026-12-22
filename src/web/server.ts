@@ -2,7 +2,7 @@ import { accessSync, appendFileSync, constants, cpSync, existsSync, lstatSync, m
 import { CSS as REDESIGNED_CSS, JS as REDESIGNED_JS, TIMELINE_JS as REDESIGNED_TIMELINE_JS, PREVIEW_JS as REDESIGNED_PREVIEW_JS } from './assets.ts';
 import { json, htmlError } from './views/shared.ts';
 import { timeline, operationLedger, heartbeat } from './views/run-extras.ts';
-import { homeView, workspaceView, runsView, runView, type RunDetail } from './views/pages.ts';
+import { homeView, workspaceView, runsView, runView, type HomeFigures, type HomeStory, type RunDetail } from './views/pages.ts';
 import { findBundleDirectories, readHistory } from './data.ts';
 import { sourceLabel } from './source.ts';
 import { shiftView } from './views/shift.ts';
@@ -323,27 +323,76 @@ function readCapability(home: string, environment: NodeJS.ProcessEnv): { writabl
   if (!operatorConfigured) reasons.push('REHEARSE_OPERATOR_TOKEN is not configured.');
   return { writable, openAi, tirion, operatorConfigured, reasons };
 }
-function duplicateEffects(bundle: Bundle): number | 'unknown' {
-  if (!bundle.verify.ok || !artifactPath(bundle, 'effects.ndjson')) return 'unknown';
-  const effects = readBundleOperations(bundle).filter((item) => item.status === 'committed');
-  return ['restore_snapshot', 'order_flow'].reduce((total, tool) =>
-    total + Math.max(0, effects.filter((item) => item.tool === tool).length - 1), 0);
+function readBundleText(bundle: Bundle, name: string): string | undefined {
+  const path = artifactPath(bundle, name);
+  if (!path) return undefined;
+  try { return readFileSync(path, 'utf8'); } catch { return undefined; }
+}
+function readBundleJson(bundle: Bundle, name: string): Record<string, unknown> | undefined {
+  try { return asRecord(JSON.parse(readBundleText(bundle, name) ?? '') as unknown); } catch { return undefined; }
+}
+function homeStory(bundle: Bundle): HomeStory | undefined {
+  if (!bundle.verify.ok || !bundle.report) return undefined;
+  const report = bundle.report;
+  const run = bundleRun(bundle);
+  const quality = readBundleJson(bundle, 'quality.json');
+  const qualityResult = asRecord(quality?.result) ?? {};
+  const replay = asRecord(quality?.replay) ?? {};
+  const replayChecks = Array.isArray(replay.checks) ? replay.checks.map(asRecord).filter((check): check is Record<string, unknown> => check !== undefined) : [];
+  const passedReplay = replayChecks.filter((check) => check.outcome === 'pass').length;
+  const healthCheck = report.checks.find((check) => check.checkId === 'http_health');
+  const patch = readBundleText(bundle, 'patches/candidate.diff') ?? '';
+  const allRemovedLines = patch.split('\n').filter((line) => line.startsWith('-') && !line.startsWith('---')).map((line) => line.slice(1));
+  const allAddedLines = patch.split('\n').filter((line) => line.startsWith('+') && !line.startsWith('+++')).map((line) => line.slice(1));
+  const ordersIndex = allRemovedLines.findIndex((line) => /orders/i.test(line));
+  const selectedIndex = ordersIndex >= 0 ? ordersIndex : 0;
+  const removedLines = allRemovedLines.length ? [allRemovedLines[selectedIndex]!] : [];
+  const addedLines = allAddedLines.length ? [allAddedLines[Math.min(selectedIndex, allAddedLines.length - 1)]!] : [];
+  const changedLinesMore = Math.max(0, allRemovedLines.length + allAddedLines.length - removedLines.length - addedLines.length);
+  const actions = Array.isArray(report.actions) ? report.actions.map(String) : [];
+  const approvalNeeded = String(report.candidateState ?? '').includes('not promoted') || actions.some((action) => action.toLowerCase().includes('human approval'));
+  const runStatus = String(run.status ?? 'unknown');
+  let restore = 'Restore result unavailable';
+  if (report.restored) {
+    restore = runStatus === 'passed'
+      ? `Restore exited cleanly · ${String(report.restored)}`
+      : `Restore recorded · ${String(report.restored)}`;
+  }
+  const sonarState = String(qualityResult.state ?? qualityResult.gateStatus ?? report.sonar?.result ?? 'unknown');
+  return { runId: String(bundle.manifest.runId), restore, runStatus,
+    health: healthCheck ? String(healthCheck.observed) : 'unknown',
+    failingChecks: report.checks.filter((check) => check.outcome === 'fail').map((check) => check.checkId),
+    removedLines, addedLines, changedLinesMore, replay: replayChecks.length ? `${passedReplay}/${replayChecks.length} checks passed` : 'unknown', sonar: sonarState,
+    approval: approvalNeeded ? 'Candidate waits for human approval; it is not promoted.' : String(report.candidateState ?? 'Approval state unknown') };
+}
+function shiftFigures(directory: { id: string; path: string } | undefined): Pick<HomeFigures, 'shiftCycles' | 'duplicateEffects'> {
+  if (!directory) return { shiftCycles: 'unknown', duplicateEffects: '—' };
+  const summary = parseJsonFile(join(directory.path, 'shift-summary.json')) ?? {};
+  const audit = parseJsonFile(join(directory.path, 'audit.json'));
+  const totals = asRecord(audit?.totals) ?? audit ?? {};
+  let shiftCycles: number | 'unknown' = 'unknown';
+  if (typeof totals.cycles === 'number' && Number.isFinite(totals.cycles)) shiftCycles = totals.cycles;
+  else if (!audit && typeof summary.cycles === 'number' && Number.isFinite(summary.cycles)) shiftCycles = summary.cycles;
+  else {
+    try {
+      const path = join(directory.path, 'shift.ndjson');
+      const stat = lstatSync(path);
+      if (!stat.isSymbolicLink() && stat.isFile()) shiftCycles = readFileSync(path, 'utf8').split(/\r?\n/).filter(Boolean).length;
+    } catch { /* No cycle count is reported when the recorded log is unavailable. */ }
+  }
+  const effectsValue = totals.duplicates;
+  return { shiftCycles, duplicateEffects: typeof effectsValue === 'number' && Number.isFinite(effectsValue) ? effectsValue : '—' };
 }
 function homePage(_home: string, evidence: string[]): string {
-  const sample = findAllBundles(evidence).filter((bundle) => bundle.verify.ok && bundle.report)
-    .sort((a, b) => {
-      const scenarioA = String(bundleSpec(a).scenarioId ?? bundleRun(a).scenarioId ?? 'unknown');
-      const scenarioB = String(bundleSpec(b).scenarioId ?? bundleRun(b).scenarioId ?? 'unknown');
-      const priorityA = scenarioA === 'S1' && a.report?.candidateApproved ? 1 : 0;
-      const priorityB = scenarioB === 'S1' && b.report?.candidateApproved ? 1 : 0;
-      return priorityB - priorityA || String(bundleRun(b).createdAt ?? '').localeCompare(String(bundleRun(a).createdAt ?? ''));
-    })[0];
+  const bundles = findAllBundles(evidence);
+  const storyBundle = bundles.filter((bundle) => bundle.verify.ok && bundle.report &&
+    String(bundleSpec(bundle).scenarioId ?? bundleRun(bundle).scenarioId ?? '') === 'S1')
+    .sort((a, b) => String(bundleRun(b).createdAt ?? '').localeCompare(String(bundleRun(a).createdAt ?? '')) ||
+      String(a.manifest.runId).localeCompare(String(b.manifest.runId)))[0];
   const shift = findShiftDirectory(evidence);
-  return homeView(sample?.report ? { runId: String(sample.manifest.runId), verdict: sample.verify.verdict,
-    checks: sample.report.checks, scenario: String(bundleSpec(sample).scenarioId ?? 'unknown'), source: sourceLabel(bundleRun(sample).mode),
-    rto: sample.report.rto, rpo: sample.report.rpo, duplicateEffects: duplicateEffects(sample),
-    ...(shift ? { shiftHref: `/reports/shift/${encodeURIComponent(shift.id)}` } : {}) } : undefined,
-    shift ? `/reports/shift/${encodeURIComponent(shift.id)}` : undefined);
+  const shiftHref = shift ? `/reports/shift/${encodeURIComponent(shift.id)}` : undefined;
+  return homeView(storyBundle ? homeStory(storyBundle) : undefined,
+    { ...shiftFigures(shift), verifiedBundles: bundles.filter((bundle) => bundle.verify.ok).length }, shiftHref);
 }
 function budgetStatus(home: string, environment: NodeJS.ProcessEnv): string {
   const configured = Number(environment.REHEARSE_BUDGET_USD);
@@ -638,6 +687,11 @@ export async function startWebServer(options: WebOptions = {}): Promise<WebServe
     const pathname = decodeURIComponent(url.pathname);
     if (method !== 'GET' && method !== 'HEAD' && method !== 'POST') { response.setHeader('allow', 'GET, HEAD, POST'); errorJson(response, 405, 'Method not allowed'); return; }
     if (pathname === '/healthz' && isReadRequest(request)) { sendJson(response, 200, { ok: true }); return; }
+    if ((pathname === '/favicon.svg' || pathname === '/favicon.ico') && isReadRequest(request)) {
+      response.writeHead(200, { 'content-type': 'image/svg+xml; charset=utf-8' });
+      response.end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path d="M7 8a12 12 0 1 1-1 14" fill="none" stroke="#245f9e" stroke-width="3"/><path d="M4 7h7v7M16 8v8l6 4" fill="none" stroke="#245f9e" stroke-width="2"/></svg>');
+      return;
+    }
     if (pathname === '/style.css' && isReadRequest(request)) { response.writeHead(200, { 'content-type': 'text/css; charset=utf-8' }); response.end(REDESIGNED_CSS || CSS); return; }
     if (pathname === '/app.js' && isReadRequest(request)) { response.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' }); response.end(REDESIGNED_JS || JS); return; }
     if (pathname === '/timeline.js' && isReadRequest(request)) { response.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' }); response.end(REDESIGNED_TIMELINE_JS || TIMELINE_JS); return; }
@@ -692,7 +746,7 @@ export async function startWebServer(options: WebOptions = {}): Promise<WebServe
   function verificationRateLimited(): boolean {
     const now = Date.now();
     while (verifyRequestTimes.length > 0 && verifyRequestTimes[0]! <= now - 60_000) verifyRequestTimes.shift();
-    if (verifyRequestTimes.length >= 10) return true;
+    if (verifyRequestTimes.length >= 30) return true;
     verifyRequestTimes.push(now);
     return false;
   }

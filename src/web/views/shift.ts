@@ -49,7 +49,7 @@ export function shiftView(directory: string, id: string): string | undefined {
     ${esc(summary.consecutiveSeconds ?? 'unknown')}</p>
     <p>False passes: ${esc(summary.falsePasses ?? 'unknown')} · duplicate effects:
     ${esc(summary.duplicateCommittedEffects ?? 'unknown')} · interventions:
-    ${esc(summary.humanInterventions ?? 'unknown')}</p></section>
+    ${esc(summary.humanInterventions ?? 'unknown')}</p>${audit ? `<p>Independent audit: ${esc(record(audit.totals)?.duplicates ?? 'unknown')} repeated effects across ${esc(record(audit.totals)?.ordersAdded ?? 'unknown')} orders and ${esc(record(audit.totals)?.committedRestoreSnapshots ?? 'unknown')} restores.</p>${record(audit.totals)?.duplicates !== summary.duplicateCommittedEffects ? '<p>The supervisor&#39;s counter overstates reconciled orders; the audit reads the ledgers and databases.</p>' : ''}` : '<p>The supervisor&#39;s counter is unaudited.</p>'}</section>
     <section><h2>Cycles</h2>${table(['Cycle', 'Scenario', 'Run', 'Status', 'Checks', 'Duplicates'], rows)}</section>
     ${audit ? `<section><h2>Independent audit totals</h2><pre>${esc(json(audit.totals ?? audit))}</pre></section>` : ''}
     ${notes !== undefined ? `<section><h2>Supervisor notes</h2><pre>${esc(notes)}</pre></section>` : ''}
