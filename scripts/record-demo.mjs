@@ -290,7 +290,7 @@ async function main() {
     await run('/usr/bin/ffmpeg', ['-y', '-f', 'concat', '-safe', '0', '-i', concatFile, '-c', 'copy', out]);
     await run('/usr/bin/ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=noprint_wrappers=1:nokey=1', out]);
     const revision = (await run('/usr/bin/git', ['rev-parse', 'HEAD'], { cwd: root })).stdout.trim();
-    await writeFile(`${out}.json`, `${JSON.stringify({ revision, mode, runId, startedAt: new Date(segments[0].started).toISOString(), endedAt: new Date().toISOString(), segments: segments.map((segment, index) => ({ name: ['title', 'home', 'agents', 'plug', 'judge', 'shift', 'closing'][index], realSeconds: segment.realSeconds, shownSeconds: targetSeconds[index] })) }, null, 2)}\n`);
+    await writeFile(`${out}.json`, `${JSON.stringify({ revision, mode, runId, startedAt: new Date(segments[0].started).toISOString(), endedAt: new Date().toISOString(), segments: segments.map((segment, index) => ({ name: ['title', 'home', 'agents', 'plug', 'judge', 'shift', 'closing'][index], realSeconds: segment.realSeconds, shownSeconds: Math.min(segment.realSeconds, targetSeconds[index]) })) }, null, 2)}\n`);
   } finally {
     if (activeChild && activeChild.exitCode === null) activeChild.kill('SIGTERM');
     if (context) await context.close().catch(() => {});

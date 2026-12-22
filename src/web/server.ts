@@ -214,8 +214,11 @@ function getRunFacts(home: string, runId: string): RunFacts | undefined {
     const candidatePath = join(runDir, 'artifacts', 'candidate.sql');
     let candidate: string | undefined;
     try { if (!lstatSync(candidatePath).isSymbolicLink()) candidate = readFileSync(candidatePath, 'utf8'); } catch { /* Candidate artifact is optional. */ }
-    const report = createRunReport({ run, spec, events, operations, checks, quality,
+    const generatedReport = createRunReport({ run, spec, events, operations, checks, quality,
       ...(candidate !== undefined ? { candidate } : {}), spendUsdMicros });
+    const report = !TERMINAL.has(run.status) && !run.verdict
+      ? { ...generatedReport, verdict: 'pending', headline: `${run.status.toUpperCase()} — pending` }
+      : generatedReport;
     return { run, runDir, events, operations, checkpoints, report, ...(leaseExpiresAt ? { leaseExpiresAt } : {}) };
   } finally { db.close(); }
 }
@@ -422,6 +425,17 @@ function bundleSpec(bundle: Bundle): Record<string, unknown> {
 function runsPage(home: string, evidence: string[], url: URL): string {
   const bundles = findAllBundles(evidence);
   const records = readHistory(home, bundles.map((bundle) => ({ id: String(bundle.manifest.runId ?? ''), status: bundle.verify.ok ? String(bundle.verify.verdict ?? 'passed') : 'failed', scenario: String(bundleSpec(bundle).scenarioId ?? bundleRun(bundle).scenarioId ?? 'unknown'), updated: String(bundleRun(bundle).createdAt ?? ''), mode: bundleRun(bundle).mode })));
+  const journalRuns = safeRunList(home);
+  const knownIds = new Set(records.map((record) => record.id));
+  for (const record of records) {
+    const run = journalRuns.find((item) => item.runId === record.id);
+    if (run) record.status = run.verdict ?? (TERMINAL.has(run.status) ? run.status : 'pending');
+  }
+  for (const run of journalRuns) {
+    if (knownIds.has(run.runId)) continue;
+    records.push({ id: run.runId, status: run.verdict ?? (TERMINAL.has(run.status) ? run.status : 'pending'), scenario: run.scenarioId, source: sourceLabel(run.mode), updated: run.updatedAt });
+  }
+  records.sort((a, b) => b.updated.localeCompare(a.updated) || a.id.localeCompare(b.id));
   const params = url.searchParams;
   const search = (params.get('search') ?? '').slice(0, 128);
   const status = params.get('status') ?? '';
@@ -437,6 +451,14 @@ function runsPage(home: string, evidence: string[], url: URL): string {
   const shift = findShiftDirectory(evidence);
   return runsView({ status, scenario, source, search, page: currentPage, pages, rows, total,
     ...(shift ? { shiftHref: `/reports/shift/${encodeURIComponent(shift.id)}` } : {}) });
+}
+function safeRunList(home: string): RunRecord[] {
+  try {
+    const db = database(join(home, 'journal.db'));
+    try {
+      return (db.prepare('SELECT run_id,spec_hash,graph_version,mode,scenario_id,time_budget_ms,revision,status,verdict,created_at,updated_at,ended_at FROM runs ORDER BY created_at DESC').all() as Row[]).map(runFromRow);
+    } finally { db.close(); }
+  } catch { return []; }
 }
 function statusForRun(status: string): string {
   return TERMINAL.has(status) ? status : 'running';
@@ -503,8 +525,9 @@ function runPage(home: string, evidence: string[], runId: string): string | unde
   const ops = facts?.operations ?? (bundle ? readBundleOperations(bundle) : []);
   const operations = operationLedger(ops);
   const stale = heartbeat(Boolean(facts && !TERMINAL.has(facts.run.status)), facts?.leaseExpiresAt);
-  const detail: RunDetail = { id: runId, source: sourceLabel(facts ? facts.run.mode : bundleRun(bundle!).mode), status: facts ? statusForRun(facts.run.status) : bundle!.verify.ok ? statusForRun(String(bundleRun(bundle!).status ?? 'unknown')) : 'failed', verdict: facts?.run.verdict ?? (bundle!.verify.ok ? bundle!.verify.verdict : 'evidence verification failed'), scenario: facts?.run.scenarioId ?? String(bundleSpec(bundle!).scenarioId ?? bundleRun(bundle!).scenarioId ?? 'unknown'), created: facts?.run.createdAt ?? String(bundleRun(bundle!).createdAt ?? 'unknown'), revision: facts?.run.revision ?? String(bundleRun(bundle!).revision ?? bundle!.manifest.revision ?? 'unknown'), stale, checks: report?.checks ?? [], nodes, operations, events: timeline(events, facts ? runId : undefined), live: Boolean(facts && !TERMINAL.has(facts.run.status)), report,
-    headline: candidateHeadline(facts?.run.scenarioId ?? String(bundleSpec(bundle!).scenarioId ?? 'unknown'), report, qualityFile, events) };
+  const scenario = facts?.run.scenarioId ?? String(bundleSpec(bundle!).scenarioId ?? bundleRun(bundle!).scenarioId ?? 'unknown');
+  const detail: RunDetail = { id: runId, source: sourceLabel(facts ? facts.run.mode : bundleRun(bundle!).mode), status: facts ? statusForRun(facts.run.status) : bundle!.verify.ok ? statusForRun(String(bundleRun(bundle!).status ?? 'unknown')) : 'failed', verdict: facts ? facts.run.verdict ?? 'pending' : bundle!.verify.ok ? bundle!.verify.verdict : 'evidence verification failed', scenario, created: facts?.run.createdAt ?? String(bundleRun(bundle!).createdAt ?? 'unknown'), revision: facts?.run.revision ?? String(bundleRun(bundle!).revision ?? bundle!.manifest.revision ?? 'unknown'), stale, checks: report?.checks ?? [], nodes, operations, events: timeline(events, facts ? runId : undefined), live: Boolean(facts && !TERMINAL.has(facts.run.status)), report,
+    headline: facts && !facts.run.verdict ? 'Run in progress; verdict pending.' : candidateHeadline(scenario, report, qualityFile, events) }; 
   return runView(detail);
 }
 function readBundleEvents(bundle: Bundle): EventRecord[] {
@@ -635,7 +658,12 @@ function reportDownload(response: ServerResponse, report: ReportDocument, format
   const content = redact(format === 'json' ? JSON.stringify(rendered.json, null, 2) : rendered.markdown);
   response.writeHead(200, { 'content-type': format === 'json' ? 'application/json; charset=utf-8' : 'text/markdown; charset=utf-8', 'content-disposition': `attachment; filename="report.${format}"` }); response.end(content);
 }
-function apiRun(response: ServerResponse, facts: RunFacts): void { sendJson(response, 200, { run: facts.run, eventCount: facts.events.length, operationCount: facts.operations.length, checkpointCount: facts.checkpoints.length }); }
+function apiRun(response: ServerResponse, facts: RunFacts): void {
+  const run = !TERMINAL.has(facts.run.status) && !facts.run.verdict
+    ? { ...facts.run, status: statusForRun(facts.run.status), verdict: 'pending' }
+    : facts.run;
+  sendJson(response, 200, { run, eventCount: facts.events.length, operationCount: facts.operations.length, checkpointCount: facts.checkpoints.length });
+}
 function bundleReceipt(bundle: Bundle): Record<string, unknown> | undefined { return parseJsonFile(join(bundle.path, 'receipt.json')); }
 function comparePublishedDigest(bundle: Bundle, expected: string): 'match' | 'mismatch' {
   const receipt = bundleReceipt(bundle);
@@ -677,8 +705,10 @@ export async function startWebServer(options: WebOptions = {}): Promise<WebServe
     void route(request, response).catch((error: unknown) => {
       if (response.headersSent) { response.destroy(); return; }
       const status = error instanceof RangeError ? 413 : error instanceof SyntaxError ? 400 : 500;
-      if (request.url?.startsWith('/api/')) errorJson(response, status, error instanceof Error ? error.message : 'Request failed');
-      else html(response, status, htmlError(status, status === 500 ? 'Unavailable' : 'Request refused', error instanceof Error ? error.message : 'Request failed'));
+      if (status === 500) process.stderr.write(`Web request failed: ${error instanceof Error ? error.stack ?? error.message : String(error)}\n`);
+      const message = status === 500 ? 'An unexpected server error occurred.' : error instanceof Error ? error.message : 'Request failed';
+      if (request.url?.startsWith('/api/')) errorJson(response, status, message);
+      else html(response, status, htmlError(status, status === 500 ? 'Unavailable' : 'Request refused', message));
     });
   });
   async function route(request: IncomingMessage, response: ServerResponse): Promise<void> {

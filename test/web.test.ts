@@ -10,6 +10,7 @@ import { canonicalJson, sha256 } from '../src/domain/canonical.ts';
 import { verifyBundle } from '../src/evidence/verify.ts';
 import { generateFixture } from '../src/reference/fixtures.ts';
 import { startRun } from '../src/runner/run.ts';
+import { openJournal } from '../src/journal/journal.ts';
 import { startWebServer, type WebServer } from '../src/web/server.ts';
 import { JS } from '../src/web/assets.ts';
 import { sourceLabel } from '../src/web/source.ts';
@@ -119,6 +120,39 @@ test('judge completion renders a run link and committed ledger counts with DOM A
   assert.equal(status.children[0]?.children[0]?.textContent, 'Open completed run');
   assert.equal(status.children[1]?.textContent,
     'Committed restore_snapshot: 2 (executed 1, reconciled 1) · Committed order_flow: 1 (executed 0, reconciled 1)');
+});
+
+test('unfinished journal runs render as pending across pages and API', async () => {
+  const pendingHome = join(root, 'pending-home');
+  const pendingEvidence = join(root, 'pending-evidence');
+  mkdirSync(pendingEvidence);
+  const pendingRun = 'pending-run-01';
+  const fixture = generateFixture({ seed: 29, scenarioId: 'S0', dir: join(root, 'pending-fixture'), referenceClock: '2025-02-01T12:00:00.000Z' });
+  mkdirSync(join(pendingHome, 'runs', pendingRun), { recursive: true });
+  writeFileSync(join(pendingHome, 'runs', pendingRun, 'spec.json'), JSON.stringify(fixture.spec));
+  const journal = openJournal(join(pendingHome, 'journal.db'));
+  journal.createRun({ runId: pendingRun, specHash: 'pending-spec-hash', graphVersion: 'test', mode: 'local-deterministic', scenarioId: 'S0', timeBudgetMs: 60000, revision: 'test' });
+  journal.close();
+  const pendingServer = await startWebServer({ port: 0, home: pendingHome, evidence: pendingEvidence, env: serverEnvironment });
+  try {
+    const pendingRequest = (path: string) => fetch(`${pendingServer.url}${path}`);
+    for (const path of ['/runs', `/runs/${pendingRun}`, `/runs/${pendingRun}/evidence`, `/reports/${pendingRun}`, `/api/runs/${pendingRun}`, `/api/runs/${pendingRun}/report`]) {
+      const response = await pendingRequest(path);
+      assert.equal(response.status, 200, path);
+      const body = await response.text();
+      if (path === '/runs') {
+        assert.match(body, new RegExp(`<a href="/runs/${pendingRun}">${pendingRun}</a>[\\s\\S]*?pending`));
+        assert.doesNotMatch(body, new RegExp(`<a href="/runs/${pendingRun}">${pendingRun}</a>[\\s\\S]*?passed`));
+      } else assert.doesNotMatch(body, /passed/i, path);
+      if (path === `/runs/${pendingRun}`) assert.match(body, /pending/i);
+      if (path === `/reports/${pendingRun}`) assert.match(body, /pending/i);
+      if (path === `/api/runs/${pendingRun}`) {
+        assert.match(body, /"status":"running"/);
+        assert.match(body, /"verdict":"pending"/);
+      }
+      if (path === `/api/runs/${pendingRun}/report`) assert.match(body, /"verdict":"pending"/);
+    }
+  } finally { await pendingServer.close(); }
 });
 
 test('health check responds without evidence or journal access', async () => {
