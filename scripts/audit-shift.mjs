@@ -200,11 +200,12 @@ export function auditShift(shiftDir) {
         if (shiftRows.length !== 1) {
           disagreements.push(`${runId}: expected exactly one shift.ndjson entry, found ${shiftRows.length}`);
         } else {
-          row.duplicateEffectsInShift = shiftRows[0].duplicateEffects ?? null;
+          const duplicateEffectsInShift = shiftRows[0].duplicateEffects ?? null;
+          row.duplicateEffectsInShift = duplicateEffectsInShift;
           if (row.duplicates === null) {
             disagreements.push(`${runId}: cannot compare duplicate count because audited data is unknown`);
-          } else if (row.duplicateEffectsInShift !== row.duplicates) {
-            disagreements.push(`${runId}: shift duplicateEffects=${String(row.duplicateEffectsInShift)} but audited duplicates=${row.duplicates}`);
+          } else if (duplicateEffectsInShift !== row.duplicates) {
+            disagreements.push(`${runId}: shift duplicateEffects=${String(duplicateEffectsInShift)} but audited duplicates=${row.duplicates}`);
           }
         }
       }
