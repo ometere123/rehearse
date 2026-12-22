@@ -13,6 +13,7 @@ import { startRun } from '../src/runner/run.ts';
 import { startWebServer, type WebServer } from '../src/web/server.ts';
 import { JS } from '../src/web/assets.ts';
 import { sourceLabel } from '../src/web/source.ts';
+import { judgeView } from '../src/web/views/judge.ts';
 
 let root = '';
 let home = '';
@@ -52,6 +53,14 @@ async function request(path: string, init?: RequestInit): Promise<Response> { re
 function postHeaders(extra: Record<string, string> = {}): Record<string, string> {
   return { 'content-type': 'application/json', origin: origin(), ...extra };
 }
+
+test('judge verification status is scoped to each recorded-run card', () => {
+  const html = judgeView([{ id: 'run-12345678', scenario: 'S0', scenarioName: 'Reference', verdict: 'passed',
+    checks: [], demonstrates: 'Synthetic evidence' }]);
+  assert.match(html, /Verify this evidence[\s\S]*?role="status" aria-live="polite" data-live-status/);
+  assert.match(html, /Tamper a copy and verify again[\s\S]*?role="status" aria-live="polite" data-live-status/);
+  assert.match(html, /Fresh sandbox rehearsal[\s\S]*?role="status" aria-live="polite" data-live-status/);
+});
 
 test('run source labels are determined only by the recorded mode', () => {
   assert.equal(sourceLabel('local-deterministic'), 'LOCAL DETERMINISTIC · sandbox fixture');

@@ -23,7 +23,8 @@ export function judgeView(bundles: JudgeBundle[], shiftHref?: string): string {
       <a href="/runs/${encodeURIComponent(bundle.id)}/evidence">Evidence</a> ·
       <a href="/reports/${encodeURIComponent(bundle.id)}">Report</a></p>
       <button data-action="verify" data-endpoint="/api/judge/verify" data-payload="${payload}">Verify this evidence</button>
-      <button class="button-soft" data-action="verify" data-endpoint="/api/judge/tamper" data-payload="${payload}">Tamper a copy and verify again</button></section>`;
+      <button class="button-soft" data-action="verify" data-endpoint="/api/judge/tamper" data-payload="${payload}">Tamper a copy and verify again</button>
+      <p role="status" aria-live="polite" data-live-status>Not yet verified.</p></section>`;
   }).join('') : '<p>No recorded reference run is available. No example has been fabricated.</p>';
   const buttons = ['S0', 'S1', 'S2', 'S3'].map((scenario) =>
     `<button data-action="run" data-endpoint="/api/judge/run"

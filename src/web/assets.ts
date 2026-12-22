@@ -206,6 +206,8 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
   document.querySelectorAll('[data-action]').forEach(button => button.addEventListener('click', async () => {
+    const resultStatus = button.dataset.action === 'verify'
+      ? button.closest('section')?.querySelector('[data-live-status]') : status;
     button.disabled = true;
     try {
       const response = await fetch(button.dataset.endpoint, { method:'POST',
@@ -217,14 +219,14 @@ document.addEventListener('DOMContentLoaded', () => {
         await watch(data.runId);
         await showSandboxResult(data.runId);
       }
-      else if (status) {
+      else if (resultStatus) {
         const groups = ['Manifest and receipt identity', 'Artifact paths, sizes and hashes', 'Spec and canonical data',
           'Timeline and checkpoints', 'Effects and verdict consistency'];
         const detail = data.ok ? 'covered by successful verification' : 'not independently determined';
-        status.textContent = (data.ok ? 'Verification passed. ' : 'Verification rejected. ') + JSON.stringify(data) +
+        resultStatus.textContent = (data.ok ? 'Verification passed. ' : 'Verification rejected. ') + JSON.stringify(data) +
           '\\n' + groups.map(group => group + ': ' + detail).join('\\n');
       }
-    } catch (error) { if (status) status.textContent = error.message; } finally { button.disabled = false; }
+    } catch (error) { if (resultStatus) resultStatus.textContent = error.message; } finally { button.disabled = false; }
   }));
 });
 `;
