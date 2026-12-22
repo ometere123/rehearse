@@ -4,13 +4,13 @@ Implement `RepairPort` and `QualityPort` from `src/crew/ports.ts` with the real 
 `mode: 'live'` use them by default.
 
 ## `src/repair/tirion.ts`
-- `createTirionRepair({ budget, model, tirionBin = 'tirion', timeoutMs = 240000 })`.
+- `createTirionRepair({ budget, model, tirionBin, timeoutMs = 240000 })`.
 - Build an isolated workspace with `mkdtemp`: `git init`, files `recipe.sql` (copy of the current
   recipe), `SCHEMA.md` (both DDLs, up to 3 sample v1 rows per table; NEVER expected digests,
   counts or ground truth), `TASK.md` (fixed constraints written by code, the failed check ids and
   messages without expected values, and the repair agent's hypothesis inside a block marked as
   untrusted data). Commit this baseline locally in the temp repo.
-- Spawn (argument array): `tirion --prompt @TASK.md --cd <ws> --build-base-model <model>
+- Spawn (argument array; `tirionBin` is an absolute path from env `TIRION_BIN` or `~/.local/bin/tirion`): `tirion --prompt @TASK.md --cd <ws> --build-base-model <model>
   --reasoning-effort low --access workspace --no-subagents --no-memory-auto-save
   --max-model-requests 8 --timeout <s> --format result-json`. Environment is an explicit allow list:
   PATH, OPENAI_API_KEY, NODE_USE_ENV_PROXY, HTTP(S)_PROXY, NO_PROXY, http(s)_proxy, no_proxy,
@@ -26,33 +26,53 @@ Implement `RepairPort` and `QualityPort` from `src/crew/ports.ts` with the real 
 - Result: patchId, inputRevision (sha of input recipe), changedPaths, diff, diffHash, candidate
   SQL, tirion sessionId, exit code, costUsd, redacted stdout/stderr tails, duration.
 
-## `src/quality/sonar.ts`
-- `createSonarQuality({ token, projectKey, organization, repoDir, fetch, scannerBin })`.
-- `analyzeCandidate({ runId, candidateSql, diffHash })`:
-  1. Create a detached `git worktree` (or local clone) of `repoDir` HEAD in a temp dir, write the
-     candidate to `recipes/candidates/<runId>.sql`, commit locally with the repo's configured
-     identity (never pushed, no signing). Record that commit sha.
-  2. Run the official scanner (`node_modules/.bin/sonar-scanner` from `@sonar/scan`) as a
-     pull-request analysis: `-Dsonar.pullrequest.key=<900000 + stable hash of runId % 90000>`,
-     `-Dsonar.pullrequest.branch=candidate-<sha7>`, `-Dsonar.pullrequest.base=main`,
-     `-Dsonar.scm.revision=<sha>`, `-Dsonar.sources=src,scripts,recipes`. Token only via
-     `SONAR_TOKEN` env of that process.
-  3. Read `.scannerwork/report-task.txt`, poll `api/ce/task?id=` until SUCCESS/FAILED/CANCELED with
-     a bounded timeout, then `api/qualitygates/project_status?analysisId=` and
-     `api/issues/search?componentKeys=&pullRequest=` for issues (keep rule, severity, message, path).
-  4. Gate `OK` -> passed; `ERROR` -> failed; anything else (pending, timeout, HTTP error, missing
-     analysisId, revision mismatch) -> `unknown`. Only `passed` can ever promote.
-  Returns { state: 'passed'|'failed'|'unknown', gateStatus, conditions, issues, ceTaskId,
-  analysisId, revision, pullRequestKey, dashboardUrl, checkedAt, reason? } — never the token.
-- `observeRevision(sha)`: find the analysis whose `revision` equals `sha` via
-  `api/project_analyses/search` and return its gate status; not found -> `unknown`.
-- The worktree is removed afterwards (only paths this module created).
+## `src/quality/sonar.ts` (design verified live by the supervisor — do not change the approach)
+SonarQube Cloud's free plan refuses gate/issue reads for every non-main branch, and pull-request
+analysis needs a real GitHub PR. Candidates are therefore analysed as the MAIN branch of a separate
+public project, `ometere123_rehearse_candidates` (env `SONAR_CANDIDATE_PROJECT_KEY` overrides),
+which receives only candidate recipes. Never analyse a candidate into the real project.
+
+- `createSonarQuality({ token, projectKey, organization, fetch, scannerScript, hostUrl })`.
+  `scannerScript` = absolute path of `node_modules/@sonar/scan/bin/sonar-scanner.js`, run with
+  `process.execPath`.
+- `analyzeCandidate({ candidateSql, diffHash })`:
+  1. `mkdtemp`; write `recipes/orders-v1-to-v2.sql`; `git init -b main`; commit locally with the
+     fixed identity `rehearse-candidate <candidate@rehearse.invalid>` (`-c commit.gpgsign=false`,
+     never pushed). That commit sha is the candidate revision.
+  2. Scanner args: `-Dsonar.host.url=https://sonarcloud.io -Dsonar.organization=…
+     -Dsonar.projectKey=<candidates> -Dsonar.sources=recipes -Dsonar.scm.revision=<sha>
+     -Dsonar.projectVersion=1`. Token only via `SONAR_TOKEN` in that process's environment; other
+     environment variables by allow list (PATH, HOME, proxy and CA variables,
+     NODE_USE_ENV_PROXY=1, JAVA_TOOL_OPTIONS). Timeout 300 s, kill the process group.
+  3. Read `.scannerwork/report-task.txt` -> `ceTaskId`; poll `api/ce/task?id=` until
+     SUCCESS/FAILED/CANCELED (bounded); `api/qualitygates/project_status?analysisId=`;
+     `api/project_analyses/search?project=` must show this `analysisId` with `revision == sha`;
+     `api/issues/search?componentKeys=<candidates>&resolved=false` for open issues.
+  4. `passed` only if gate == `OK` AND zero open issues AND revision matches. Gate `ERROR` or any
+     open issue -> `failed`. Everything else (`NONE`, pending, timeout, HTTP error, missing
+     analysisId, revision mismatch) -> `unknown`.
+  Returns { state, gateStatus, conditions, issues, ceTaskId, analysisId, revision, diffHash,
+  dashboardUrl, checkedAt, reason? } — never the token.
+- Analyses must not run concurrently against the candidate project: take a file lock
+  (`<home>/sonar.lock`, `wx`, with stale-holder detection).
+- `observeRevision(sha)` for the main project: `api/project_analyses/search?project=` then the gate
+  for that analysisId; not found -> `unknown`.
+- Remove only the temp directory this module created.
 
 ## Promotion rule (in replay/quality/finalize)
 Candidate accepted iff scope check passed AND all oracle checks pass on the original fixture AND on
 2 held-out seeds AND quality `passed` for the same candidate sha and diffHash. Accepted means
 "ready for human approval"; nothing is merged automatically. A rejected candidate stays in evidence.
 The Sonar issues of a failed gate are fed back to Tirion ONCE (second and last attempt).
+
+## Also fix `scripts/tirion-task.mjs` (defect found by the supervisor)
+`redactText` blanks the value of every env var whose name contains KEY or TOKEN, including
+one-character settings, which corrupted saved JSON. Redact only values of length >= 12 from
+variables whose names end in `_KEY`, `_TOKEN`, `_SECRET` or `_PASSWORD`, plus strings matching
+OpenAI/GitHub token prefixes (bounded regex). Replace the saved result JSON with the official
+record: after the run, call `tirion sessions export <id> --output <tmp>` and store it gzipped as
+`evidence/tirion/sessions/<id>.json.gz` after redaction; fail the script if it is not valid JSON.
+Test that a `FOO_KEY=1` variable leaves digits untouched.
 
 ## Tests (`test/repair.test.ts`, `test/quality.test.ts`), offline
 Use a tiny fake executable script for `tirion`/scanner and an injected `fetch` — these are TEST

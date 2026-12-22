@@ -1,2 +1,13 @@
-// Scaffold-only module; product features are added in subsequent tasks.
-export {};
+export * from './budget/meter.ts';
+export * from './crew/agents.ts';
+export * from './crew/ports.ts';
+export * from './crew/workflow.ts';
+export * from './domain/canonical.ts';
+export * from './domain/spec.ts';
+export * from './journal/journal.ts';
+export * from './journal/types.ts';
+export * from './ops/fault.ts';
+export * from './ops/operation.ts';
+export * from './ops/tools.ts';
+export * from './runner/run.ts';
+export * from './verify/oracle.ts';

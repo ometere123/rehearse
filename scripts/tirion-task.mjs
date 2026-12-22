@@ -127,7 +127,7 @@ async function main(args) {
   const commandArgs = [
     '--prompt', `@${brief}`, '--build-base-model', model,
     '--reasoning-effort', effort, '--mode', mode, '--access', 'workspace',
-    '--format', 'result-json', '--timeout', '900', '--max-model-requests', '60', '--no-subagents',
+    '--format', 'result-json', '--timeout', '1500', '--max-model-requests', '90', '--no-subagents',
     '--allow-network=registry.npm.org',
   ];
   const childEnv = subprocessEnv();
