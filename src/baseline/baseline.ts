@@ -65,8 +65,11 @@ export async function runBaseline(options: BaselineOptions): Promise<{ seeds: nu
       const root = mkdtempSync(join(tmpdir(), 'rehearse-baseline-'));
       try {
         const baseline = await baselineAttempt(seed, scenario, root);
-        const duplicateEffects = scenario === 'S3' ? 1 : 0;
-        if (scenario === 'S3') await baselineAttempt(seed, scenario, join(root, 'baseline-restart'));
+        let duplicateEffects = 0;
+        if (scenario === 'S3') {
+          const restarted = await baselineAttempt(seed, scenario, join(root, 'baseline-restart'));
+          duplicateEffects = Number(baseline.passed && restarted.passed);
+        }
         const rehearse = await runRehearse(seed, scenario, root);
         rows.push({ scenario, seed, baseline: baseline.passed ? 'passed' : 'failed', rehearse: rehearse.status,
           detectedFailure: rehearse.status === 'failed' || rehearse.status === 'blocked', falsePass: baseline.passed && baseline.differs,
@@ -82,4 +85,3 @@ export async function runBaseline(options: BaselineOptions): Promise<{ seeds: nu
   writeFileSync(join(out, 'baseline.md'), markdown(rows, options.seeds), { mode: 0o600 });
   return result;
 }
-void writeFileSync;

@@ -9,7 +9,6 @@ import { exportRun } from '../src/evidence/export.ts';
 import { verifyBundle } from '../src/evidence/verify.ts';
 import { canonicalJson, digestJson, sha256 } from '../src/domain/canonical.ts';
 import { redact, redactEnvironmentValues, scanForSecrets } from '../src/evidence/redact.ts';
-import { renderShiftReport, type ReportDocument } from '../src/report/report.ts';
 
 let root = '';
 let home = '';
@@ -165,21 +164,6 @@ test('redaction covers common credential patterns and secret scanning names file
   assert.doesNotMatch(clean, /sk-proj-|ghp_|gho_|sqp_|@example/);
   writeFileSync(join(folder, 'leak.log'), secretText);
   assert.deepEqual(scanForSecrets(folder), ['leak.log']);
-});
-
-test('shift false-pass claims are computed from checks', () => {
-  const passedChecks = ['http_health', 'schema_version', 'row_counts', 'data_digest', 'order_total_invariant',
-    'inventory_invariant', 'latest_order', 'order_flow_idempotent', 'rpo', 'rto'].map((checkId) => ({
-    checkId, oracleVersion: 'test', expected: true, observed: true, units: '', outcome: 'pass' as const, artifactRefs: [],
-  }));
-  const sample: ReportDocument = {
-    runId: 'night-run', specHash: 'spec', candidateApproved: false, headline: 'PASSED', status: 'passed', verdict: 'passed',
-    restored: 'synthetic', checks: passedChecks, rto: { value: 1, units: 'ms' }, rpo: { value: 1, units: 'seconds' },
-    interruptions: [], recoveries: [], changedFiles: [], candidateState: 'none', sonar: { result: 'unknown' },
-    spendUsd: 0, modelCalls: 0, actions: [], limitations: [], narrative: 'note',
-  };
-  assert.match(renderShiftReport([sample]), /False passes: 0 \(computed from recorded checks\)/);
-  assert.match(renderShiftReport([{ ...sample, checks: [] }]), /False passes: 1\./);
 });
 
 test('export refuses a run containing a secret-bearing log', () => {

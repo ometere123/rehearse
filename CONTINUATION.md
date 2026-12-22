@@ -21,9 +21,8 @@ or star anything on their behalf.
   <https://rehearse-judge.onrender.com>. Redeploy by hand after a green gate.
 - The live buttons need `OPENAI_API_KEY`; S1 also needs `SONAR_TOKEN`. The owner adds both in Render. With them,
   `scripts/install-live-repair.mjs` (npm prepare, hosted server only) fetches the pinned Tirion and warms
-  the scanner. S1 was measured at 462 MB peak and 114 s inside 512 MB and 0.15 CPU. Its run and spend counters are
-  in the free Render Key Value
-  `rehearse-live-quota`, reached through `REHEARSE_KV_URL`.
+  the scanner. S1 was measured at 462 MB peak and 114 s inside 512 MB and 0.15 CPU. Run and spend
+  counters are in the free Render Key Value `rehearse-live-quota`, reached through `REHEARSE_KV_URL`.
 - Videos: `docs/video`. The tooling that renders them is outside this repository.
 - Gate: `NODE_USE_ENV_PROXY=1 node scripts/sonar-issues.mjs out.md` lists failing conditions. Fix with a
   Tirion brief.

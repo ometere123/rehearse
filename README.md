@@ -28,7 +28,7 @@ Agents propose; code decides. Unknown or missing results count as failures.
 | Id | Situation | Expected result | Public site |
 |---|---|---|---|
 | S0 | Clean backup | `passed` | live |
-| S1 | Old schema, broken recipe | `passed_with_candidate` after repair and gate | live |
+| S1 | Old schema, broken recipe | `passed_with_candidate` after repair and gate | live once the server has its SonarQube key; recorded until then |
 | S2 | Corrupt backup | `blocked`, nothing restored | live |
 | S3 | Killed mid-run | resumes, no action repeated | live |
 

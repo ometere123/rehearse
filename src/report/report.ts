@@ -1,5 +1,4 @@
 import type { CheckResult } from '../verify/oracle.ts';
-import { deriveVerdict } from '../verify/oracle.ts';
 import type { EventRecord, OperationRecord, RunRecord } from '../journal/types.ts';
 import type { RecoverySpec } from '../domain/spec.ts';
 import { canonicalJson } from '../domain/canonical.ts';
@@ -190,25 +189,4 @@ export function renderRunReport(report: ReportDocument): { markdown: string; jso
     '', '## Record', `- Spec hash: ${report.specHash}.`, `- Restored: ${report.restored}.`, `- Status: ${report.status}; verdict: ${report.verdict}.`, '',
   ].join('\n');
   return { markdown, json: report };
-}
-
-export function renderShiftReport(reports: ReportDocument[]): string {
-  const passed = reports.filter((report) => report.status === 'passed').length;
-  const falsePasses = reports.filter((report) => report.status === 'passed' && deriveVerdict(report.checks) !== 'passed' &&
-    !(report.candidateApproved && deriveVerdict(report.checks) === 'failed')).length;
-  const effects = reports.flatMap((report) => report.recoveries);
-  const spend = reports.reduce((total, report) => total + report.spendUsd, 0);
-  const interventions = reports.reduce((total, report) => total + report.actions.length, 0);
-  const duplicatedEffects = effects.length - new Set(effects).size;
-  return [
-    '# Shift summary', '',
-    `- Runs: ${reports.length} (${passed} passed, ${reports.filter((report) => report.status === 'failed').length} failed, ${reports.filter((report) => report.status === 'blocked').length} blocked, ${reports.filter((report) => report.status === 'unknown').length} unknown).`,
-    `- False passes: ${falsePasses}${falsePasses === 0 ? ' (computed from recorded checks)' : ''}.`,
-    `- Duplicated effects: ${duplicatedEffects}; committed/reconciled effects: ${effects.length}.`,
-    `- Human interventions: ${interventions}; spend: $${spend.toFixed(6)}.`, '',
-  ].join('\n');
-}
-
-export function checksVerdict(checks: CheckResult[]): 'passed' | 'failed' | 'unknown' {
-  return deriveVerdict(checks);
 }

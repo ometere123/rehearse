@@ -7,7 +7,8 @@
 - **Hosting is free and sleeps.** The first visit can take about a minute. Its small processor also slows live runs: expect roughly 30 seconds for S2, 45 for S0 and 2 minutes for S1 and S3. Live runs shown there disappear when the server restarts.
 - **The spend counters live in a free, in-memory store.** They survive a site restart. If the store itself loses them, the site assumes the caps were used up: live runs stay closed until 00:00 UTC, and the total counts every day so far as fully spent.
 - **Evidence shows consistency, not truth.** See [what a hash does not prove](/docs/evidence).
-- **The comparison is small.** The baseline in `runs/baseline-01` uses five seeds.
+- **The comparison is small.** The baseline in `runs/baseline-01` uses five seeds. Its simple script is
+  restarted from scratch for S3; REHEARSE's own crash recovery is shown by S3 and `pull-the-plug.mjs`, not there.
 
 ## How it was built
 

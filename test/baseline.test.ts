@@ -14,6 +14,8 @@ test('baseline comparison records the S1 health-only false pass and denominators
   const out = join(root, 'out');
   const result = await runBaseline({ seeds: 1, out });
   assert.equal(result.denominator, 4);
+  assert.ok(result.rows.filter((row) => row.scenario === 'S3').every((row) => row.duplicateEffectsAfterInterruption === 1));
+  assert.ok(result.rows.filter((row) => row.scenario !== 'S3').every((row) => row.duplicateEffectsAfterInterruption === 0));
   assert.ok(result.rows.some((row) => row.scenario === 'S1' && row.falsePass));
   assert.equal(result.counts.falsePasses, 1);
   assert.ok(result.rows.some((row) => row.scenario === 'S1' && row.detectedFailure));

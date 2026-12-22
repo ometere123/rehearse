@@ -18,6 +18,21 @@ Draft text for the owner to check and paste. The owner submits; nothing here has
 | Tirion sessions and cost ledger | [`evidence/tirion`](../evidence/tirion) |
 | 48 acceptance criteria | [`docs/ACCEPTANCE.md`](ACCEPTANCE.md) |
 
+## What the rules ask for
+
+Checked against the [official page](https://www.wemakedevs.org/hackathons/nightshift/rules) on 2026-12-22.
+
+| Asked for | Where |
+|---|---|
+| Public repository, open-source licence, README | this repository, [`LICENSE`](../LICENSE) |
+| Tirion as the main tool, other tools listed | README, "Built with"; [`evidence/tirion`](../evidence/tirion) |
+| Agents on Omega | [`src/crew`](../src/crew) |
+| Unchanged SonarQube gate passing on `main` | SonarQube dashboard above |
+| 6 hours unattended, with a log | [`runs/night-shift-01`](../runs/night-shift-01): 6 h 29 min |
+| Pull the plug, then carry on | `node scripts/pull-the-plug.mjs --mode local`, or S3 on the site |
+| Video of 3 minutes or less: Tirion building, agents working, the plug | [`docs/video/rehearse-launch.mp4`](video/rehearse-launch.mp4) |
+| Feedback form on Tirion and Omega | notes below; the owner fills it in |
+
 ## Short description
 
 REHEARSE is an overnight recovery crew. It restores a disposable service from a backup, checks the
@@ -39,6 +54,7 @@ synthetic.
 
 1. Open the Judge page and press **S1**. The migration exits 0 and $19.99 has become $0.19. Tirion repairs
    the recipe, SonarQube checks that exact file, and it waits for approval (about 2 minutes).
+   If its button is grey, the server has no SonarQube key: read the recorded S1 run below it instead.
 2. Press **S0**. Real agents restore, check and report in about 45 seconds; the free server is slow
    to start.
 3. Press **S2**. The corrupt backup is refused; no agent runs (about 30 seconds).
@@ -77,7 +93,7 @@ Observations from building this project, for the feedback form.
 
 ## Owner checklist before the deadline (2026-12-23 18:29 UTC)
 
-- [ ] Read the official rules page once more for required posts, forms or repository actions.
+- [ ] Add `SONAR_TOKEN` to the Render service, then choose "Save, rebuild and deploy". This switches public S1 on.
 - [ ] Watch both videos with sound. Upload them to wherever the entry form asks.
 - [ ] Keep the ElevenLabs credit (`elevenlabs.io`) in the post text: the voices were made on its free plan, which
       asks for attribution and does not allow commercial use.

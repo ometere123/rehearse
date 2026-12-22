@@ -242,3 +242,32 @@ test('crash after order effect resumes by reconciling the same order exactly onc
     } finally { db.close(); }
   } finally { operationsJournal.close(); }
 });
+
+test('a run killed twice, after the restore and again after the order, still does each once', async () => {
+  const base = folder();
+  const options = runInput(base, fixtureFor(base, 'S0', 19));
+  const moduleUrl = pathToFileURL(resolve('src/runner/run.ts')).href;
+  const crash = async (call: string, fault: string, runId = '') => {
+    const child = spawn(process.execPath, ['--experimental-strip-types', '--input-type=module', '-e',
+      `import { startRun, resumeRun } from ${JSON.stringify(moduleUrl)}; const input = JSON.parse(process.env.REHEARSE_TEST_INPUT ?? '{}'); await ${call};`], {
+      cwd: resolve('.'), stdio: 'ignore',
+      env: { PATH: process.env.PATH ?? '/usr/bin:/bin', REHEARSE_FAULT: fault, REHEARSE_TEST_INPUT: JSON.stringify(runId ? { ...options, runId } : options) },
+    });
+    assert.deepEqual(await once(child, 'exit'), [null, 'SIGKILL']);
+  };
+  const journalPath = join(base, 'home', 'journal.db');
+  await crash('startRun(input)', 'after-effect:restore_snapshot');
+  const first = openJournal(journalPath);
+  const runId = first.listRuns()[0]?.runId ?? '';
+  first.close();
+  rmSync(join(base, 'home', 'runs', runId, 'fault-fired')); // the fault fires once per marker; allow a second one
+  await crash('resumeRun(input.runId, { dirs: input.dirs })', 'after-effect:order_flow', runId);
+  const resumed = await resumeRun(runId, { dirs: options.dirs });
+  assert.equal(resumed.status, 'passed');
+  const journal = openJournal(journalPath);
+  try {
+    const committed = journal.listOperations(runId).filter((item) => item.status === 'committed').map((item) => item.tool);
+    assert.equal(new Set(committed).size, committed.length);
+    assert.ok(committed.includes('restore_snapshot') && committed.includes('order_flow'));
+  } finally { journal.close(); }
+});
