@@ -2,7 +2,7 @@
   "id": "night-shift-01",
   "startedAt": "2026-12-22T04:03:45.518Z",
   "segment": 1,
-  "consecutiveSeconds": 14101,
+  "consecutiveSeconds": 15612,
   "cycles": [
     {
       "index": 1,
@@ -1287,16 +1287,145 @@
       "problems": [
         "Run outcome: blocked (unknown)"
       ]
+    },
+    {
+      "index": 49,
+      "scenario": "S0",
+      "runId": "8056d6eb-5db3-482c-91ca-d8d6dba792e1",
+      "status": "passed",
+      "verdict": "passed",
+      "checksPassed": 10,
+      "checksTotal": 10,
+      "resumed": false,
+      "duplicateEffects": 0,
+      "modelCalls": 6,
+      "tirionSessions": 0,
+      "cost": 0.000335,
+      "asExpected": true,
+      "falsePass": false,
+      "unverifiedPass": false,
+      "unauthorizedOperations": 0,
+      "deterministic": false,
+      "startedAt": "2026-12-22T08:03:45.520Z",
+      "endedAt": "2026-12-22T08:03:54.226Z",
+      "durationMs": 8706
+    },
+    {
+      "index": 50,
+      "scenario": "S1",
+      "runId": "7561ddaf-e84a-4b4b-9410-60d9c7f7a71f",
+      "status": "passed",
+      "verdict": "passed_with_candidate",
+      "checksPassed": 8,
+      "checksTotal": 10,
+      "candidateChecks": {
+        "passed": 30,
+        "total": 30
+      },
+      "resumed": false,
+      "duplicateEffects": 0,
+      "modelCalls": 9,
+      "tirionSessions": 1,
+      "cost": 0.00189,
+      "asExpected": true,
+      "falsePass": false,
+      "unverifiedPass": false,
+      "unauthorizedOperations": 0,
+      "deterministic": false,
+      "candidate": "accepted",
+      "sonar": {
+        "state": "passed",
+        "revision": "a082def698b62bf88dfa61a1e2d269d32daba89d"
+      },
+      "startedAt": "2026-12-22T08:08:45.520Z",
+      "endedAt": "2026-12-22T08:09:37.192Z",
+      "durationMs": 51672
+    },
+    {
+      "index": 51,
+      "scenario": "S3",
+      "runId": "db5eb46e-25a2-4e2d-90e2-cadb33b38901",
+      "status": "passed",
+      "verdict": "passed",
+      "checksPassed": 10,
+      "checksTotal": 10,
+      "resumed": true,
+      "duplicateEffects": 0,
+      "modelCalls": 7,
+      "tirionSessions": 0,
+      "cost": 0.00035,
+      "asExpected": true,
+      "falsePass": false,
+      "unverifiedPass": false,
+      "unauthorizedOperations": 0,
+      "deterministic": false,
+      "startedAt": "2026-12-22T08:13:45.521Z",
+      "endedAt": "2026-12-22T08:14:10.765Z",
+      "durationMs": 25244,
+      "signal": "SIGKILL",
+      "pid": 1358,
+      "resumedPid": 1370,
+      "processStartedAt": [
+        "2026-12-22T08:13:45.524Z",
+        "2026-12-22T08:14:02.992Z"
+      ]
+    },
+    {
+      "index": 52,
+      "scenario": "S2",
+      "runId": "e42fd23f-7850-4963-be71-a5a7909619e8",
+      "status": "blocked",
+      "verdict": "unknown",
+      "checksPassed": 0,
+      "checksTotal": 0,
+      "resumed": false,
+      "duplicateEffects": 0,
+      "modelCalls": 0,
+      "tirionSessions": 0,
+      "cost": 0,
+      "asExpected": true,
+      "falsePass": false,
+      "unverifiedPass": false,
+      "unauthorizedOperations": 0,
+      "deterministic": false,
+      "startedAt": "2026-12-22T08:18:45.519Z",
+      "endedAt": "2026-12-22T08:18:47.481Z",
+      "durationMs": 1961,
+      "problems": [
+        "Run outcome: blocked (unknown)"
+      ]
+    },
+    {
+      "index": 53,
+      "scenario": "S0",
+      "runId": "c1b8cbcd-1014-4737-aab7-d673c7e1bc45",
+      "status": "passed",
+      "verdict": "passed",
+      "checksPassed": 10,
+      "checksTotal": 10,
+      "resumed": false,
+      "duplicateEffects": 0,
+      "modelCalls": 6,
+      "tirionSessions": 0,
+      "cost": 0.000311,
+      "asExpected": true,
+      "falsePass": false,
+      "unverifiedPass": false,
+      "unauthorizedOperations": 0,
+      "deterministic": false,
+      "startedAt": "2026-12-22T08:23:45.520Z",
+      "endedAt": "2026-12-22T08:23:57.690Z",
+      "durationMs": 12170
     }
   ],
   "summary": {
     "startedAt": "2026-12-22T04:03:45.518Z",
-    "endedAt": "2026-12-22T07:58:47.269Z",
-    "consecutiveSeconds": 14101,
+    "endedAt": "2026-12-22T08:23:57.788Z",
+    "consecutiveSeconds": 15612,
     "segments": 1,
     "cyclesByStatus": {
-      "passed": 36,
-      "blocked": 12
+      "passed": 40,
+      "blocked": 13
     },
     "falsePasses": 0,
     "unverifiedPasses": 0,
@@ -1304,9 +1433,9 @@
     "unauthorizedOperations": 0,
     "humanInterventions": 0,
     "stopped": null,
-    "modelCalls": 278,
-    "tirionSessions": 12,
-    "cost": 0.03447900000000001
+    "modelCalls": 306,
+    "tirionSessions": 13,
+    "cost": 0.037365000000000016
   },
   "gaps": []
 }
