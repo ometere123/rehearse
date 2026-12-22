@@ -64,7 +64,7 @@ export const LIVE_JS = `document.addEventListener('DOMContentLoaded',()=>{
     if(!result)return;const summary=document.createElement('section');summary.className='live-result';
     const state=['passed','blocked','failed','unknown'].includes(data.state)?data.state:'unknown';
     summary.classList.add('live-result-'+(state==='unknown'?'failed':state));
-    const word=document.createElement('strong');word.className='live-result-word';word.textContent=state;summary.append(word);
+    const word=document.createElement('strong');word.className='live-result-word';word.textContent=data.verdict==='passed_with_candidate'?'repaired, waiting for you':state;summary.append(word);
     if(data.scenario==='S2'&&state==='blocked'){const refused=document.createElement('p');refused.textContent='Refused. No agent and no restore ran.';summary.append(refused)}
     const operations=data.operations||{};const restore=Number(operations.restore_snapshot?.count||0);const orderCount=Number(operations.order_flow?.count||0);
     if(data.scenario==='S3'&&restore===1&&orderCount===1){const exact=document.createElement('p');exact.textContent='1 restore · 1 order · nothing done twice';summary.append(exact)}

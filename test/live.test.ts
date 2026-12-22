@@ -334,3 +334,7 @@ test('local injectable public live run reports S2 and S3 journal progress', asyn
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('a repair that needs approval is not headlined as passed', () => {
+  assert.match(LIVE_JS, /passed_with_candidate'\?'repaired, waiting for you'/);
+});

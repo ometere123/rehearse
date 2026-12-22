@@ -162,7 +162,8 @@ tbody tr:hover { background:var(--soft); }
 .live-result-passed { background:color-mix(in srgb,var(--pass) 10%,var(--panel)); color:var(--pass); }
 .live-result-blocked { background:color-mix(in srgb,var(--blocked) 10%,var(--panel)); color:var(--blocked); }
 .live-result-failed { background:color-mix(in srgb,var(--failed) 10%,var(--panel)); color:var(--failed); }
-.live-result-word { display:block; font-size:2rem; line-height:1.1; text-transform:capitalize; }
+.live-result-word { display:block; font-size:2rem; line-height:1.1; }
+.live-result-word::first-letter { text-transform:uppercase; }
 .live-figures { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin:20px 0; }
 .live-figure { padding:12px; border-radius:10px; background:color-mix(in srgb,var(--panel) 75%,transparent); }
 .live-figure strong,.live-figure span { display:block; }

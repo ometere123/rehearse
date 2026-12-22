@@ -7,7 +7,7 @@ Draft text for the owner to check and paste. The owner submits; nothing here has
 | What | Where |
 |---|---|
 | Repository | <https://github.com/ometere123/rehearse> |
-| Run it live, no password | <https://rehearse-judge.onrender.com/judge> (free hosting; allow a minute for a cold start) |
+| Run it live, no password | <https://rehearse-judge.onrender.com/judge> (free hosting that sleeps when idle; allow a few minutes for the first load) |
 | Docs | <https://rehearse-judge.onrender.com/docs> |
 | SonarQube dashboard | <https://sonarcloud.io/dashboard?id=ometere123_rehearse> |
 | Launch video with demo | [`docs/video/rehearse-launch.mp4`](video/rehearse-launch.mp4) |
@@ -93,7 +93,6 @@ Observations from building this project, for the feedback form.
 
 ## Owner checklist before the deadline (2026-12-23 18:29 UTC)
 
-- [ ] Add `SONAR_TOKEN` to the Render service, then choose "Save, rebuild and deploy". This switches public S1 on.
 - [ ] Watch both videos with sound. Upload them to wherever the entry form asks.
 - [ ] Keep the ElevenLabs credit (`elevenlabs.io`) in the post text: the voices were made on its free plan, which
       asks for attribution and does not allow commercial use.
