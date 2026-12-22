@@ -60,7 +60,7 @@ async function warmScanner(home, root) {
 }
 async function main() {
   const reason = skipReason(process.env);
-  if (reason) { console.log(`Live repair setup skipped: ${reason}.`); return; }
+  if (reason) { console.error(`Live repair setup skipped: ${reason}.`); return; }
   const root = resolve(join(fileURLToPath(import.meta.url), '..', '..'));
   const home = join(root, '.rehearse');
   try {

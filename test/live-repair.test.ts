@@ -102,6 +102,8 @@ test('a public S1 run is accepted by the fixed-scenario endpoint and reports its
     assert.equal(data?.state, 'failed', 'without Tirion and SonarQube the run must not pass');
     assert.equal(data?.repair?.needsApproval, false);
     assert.equal(data?.repair?.example?.restoredUsd, 0.19);
+    const busy = async () => ((await (await fetch(`${server.url}/api/judge/live`)).json()) as { busy: boolean }).busy;
+    while (Date.now() < deadline && await busy()) await new Promise((resolve) => setTimeout(resolve, 50));
     assert.deepEqual(existsSync(join(root, 'home', 'live-tmp')) ? readdirSync(join(root, 'home', 'live-tmp')) : [], []);
   } finally { await server.close(); rmSync(root, { recursive: true, force: true }); }
 });
