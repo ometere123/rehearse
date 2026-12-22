@@ -436,3 +436,48 @@
 2026-12-22T09:03:56.117Z cycle=61 scenario=S0 runId=bb2a3ed5-3a19-438f-a774-28ed0c61e9d8 status=passed verdict=passed restoreChecks=10/10 resumed=false asExpected=true candidate=n/a duplicateEffects=0 modelCalls=6 tirionSessions=0 cost=0.000296
 2026-12-22T09:03:56.121Z waiting until 2026-12-22T09:08:45.518Z
 2026-12-22T09:04:45.847Z heartbeat uptime=18060s state=running cycles=61 spend=0.043140
+2026-12-22T09:05:45.848Z heartbeat uptime=18120s state=running cycles=61 spend=0.043140
+2026-12-22T09:06:45.848Z heartbeat uptime=18180s state=running cycles=61 spend=0.043140
+2026-12-22T09:07:45.849Z heartbeat uptime=18240s state=running cycles=61 spend=0.043140
+2026-12-22T09:08:45.849Z heartbeat uptime=18300s state=running cycles=61 spend=0.043140
+2026-12-22T09:09:38.142Z cycle=62 scenario=S1 runId=16cb348d-ce3f-4b44-9c6a-f0a870936965 status=passed verdict=passed_with_candidate restoreChecks=8/10 candidateChecks=30/30 resumed=false asExpected=true candidate=accepted duplicateEffects=0 modelCalls=9 tirionSessions=1 cost=0.001906
+2026-12-22T09:09:38.145Z waiting until 2026-12-22T09:13:45.518Z
+2026-12-22T09:09:45.850Z heartbeat uptime=18360s state=running cycles=62 spend=0.045046
+2026-12-22T09:10:45.850Z heartbeat uptime=18420s state=running cycles=62 spend=0.045046
+2026-12-22T09:11:45.850Z heartbeat uptime=18480s state=running cycles=62 spend=0.045046
+2026-12-22T09:12:45.851Z heartbeat uptime=18540s state=running cycles=62 spend=0.045046
+2026-12-22T09:13:45.851Z heartbeat uptime=18600s state=running cycles=62 spend=0.045046
+2026-12-22T09:14:14.287Z cycle=63 scenario=S3 runId=959a7bf0-d7d4-479c-a3bd-d64f2faac05d status=passed verdict=passed restoreChecks=10/10 resumed=true asExpected=true candidate=n/a duplicateEffects=1 modelCalls=9 tirionSessions=0 cost=0.000429
+2026-12-22T09:14:14.292Z waiting until 2026-12-22T09:18:45.518Z
+2026-12-22T09:14:45.851Z heartbeat uptime=18660s state=running cycles=63 spend=0.045475
+2026-12-22T09:15:45.851Z heartbeat uptime=18720s state=running cycles=63 spend=0.045475
+2026-12-22T09:16:45.851Z heartbeat uptime=18780s state=running cycles=63 spend=0.045475
+2026-12-22T09:17:45.852Z heartbeat uptime=18840s state=running cycles=63 spend=0.045475
+2026-12-22T09:18:45.852Z heartbeat uptime=18900s state=running cycles=63 spend=0.045475
+2026-12-22T09:18:47.789Z cycle=64 scenario=S2 runId=8123f433-a25d-498d-b283-3e0751612307 status=blocked verdict=unknown restoreChecks=0/0 resumed=false asExpected=true candidate=n/a duplicateEffects=0 modelCalls=0 tirionSessions=0 cost=0.000000
+2026-12-22T09:18:47.792Z heartbeat uptime=18904s state=running cycles=64 spend=0.045475
+2026-12-22T09:18:47.794Z waiting until 2026-12-22T09:23:45.518Z
+2026-12-22T09:19:45.852Z heartbeat uptime=18960s state=running cycles=64 spend=0.045475
+2026-12-22T09:20:45.853Z heartbeat uptime=19020s state=running cycles=64 spend=0.045475
+2026-12-22T09:21:45.853Z heartbeat uptime=19080s state=running cycles=64 spend=0.045475
+2026-12-22T09:22:45.854Z heartbeat uptime=19140s state=running cycles=64 spend=0.045475
+2026-12-22T09:23:45.854Z heartbeat uptime=19200s state=running cycles=64 spend=0.045475
+2026-12-22T09:23:56.012Z cycle=65 scenario=S0 runId=681f545e-e28e-490e-a928-f476141085eb status=passed verdict=passed restoreChecks=10/10 resumed=false asExpected=true candidate=n/a duplicateEffects=0 modelCalls=6 tirionSessions=0 cost=0.000325
+2026-12-22T09:23:56.015Z waiting until 2026-12-22T09:28:45.518Z
+2026-12-22T09:24:45.856Z heartbeat uptime=19260s state=running cycles=65 spend=0.045800
+2026-12-22T09:25:45.856Z heartbeat uptime=19320s state=running cycles=65 spend=0.045800
+2026-12-22T09:26:45.856Z heartbeat uptime=19380s state=running cycles=65 spend=0.045800
+2026-12-22T09:27:45.857Z heartbeat uptime=19440s state=running cycles=65 spend=0.045800
+2026-12-22T09:28:45.858Z heartbeat uptime=19500s state=running cycles=65 spend=0.045800
+2026-12-22T09:29:43.187Z cycle=66 scenario=S1 runId=3880db1b-58eb-40c5-b45a-91c665fb2757 status=passed verdict=passed_with_candidate restoreChecks=8/10 candidateChecks=30/30 resumed=false asExpected=true candidate=accepted duplicateEffects=0 modelCalls=9 tirionSessions=1 cost=0.002350
+2026-12-22T09:29:43.191Z waiting until 2026-12-22T09:33:45.518Z
+2026-12-22T09:29:45.858Z heartbeat uptime=19560s state=running cycles=66 spend=0.048150
+2026-12-22T09:30:45.858Z heartbeat uptime=19620s state=running cycles=66 spend=0.048150
+2026-12-22T09:31:45.859Z heartbeat uptime=19680s state=running cycles=66 spend=0.048150
+2026-12-22T09:32:45.859Z heartbeat uptime=19740s state=running cycles=66 spend=0.048150
+2026-12-22T09:33:45.859Z heartbeat uptime=19800s state=running cycles=66 spend=0.048150
+2026-12-22T09:34:12.527Z cycle=67 scenario=S3 runId=5c5dae9a-57e8-4657-8409-4acb1a5c6210 status=passed verdict=passed restoreChecks=10/10 resumed=true asExpected=true candidate=n/a duplicateEffects=0 modelCalls=7 tirionSessions=0 cost=0.000344
+2026-12-22T09:34:12.534Z waiting until 2026-12-22T09:38:45.518Z
+2026-12-22T09:34:45.861Z heartbeat uptime=19860s state=running cycles=67 spend=0.048494
+2026-12-22T09:35:45.861Z heartbeat uptime=19920s state=running cycles=67 spend=0.048494
+2026-12-22T09:36:45.862Z heartbeat uptime=19980s state=running cycles=67 spend=0.048494
