@@ -13,6 +13,8 @@ Built for the Night Shift hackathon.
 **Live:** <https://rehearse-judge.onrender.com> (free hosting: the first load after a quiet spell can
 take about a minute). It replays recorded evidence and runs local sandbox rehearsals.
 
+**Demo (2 min):** [`runs/demo/demo.mp4`](runs/demo/demo.mp4), recorded from real execution.
+
 ## Why exit 0 is not proof
 
 In scenario S1 the shipped migration recipe runs without error, the service boots and `/health`

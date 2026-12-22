@@ -9,6 +9,7 @@ Draft text for the owner to check and paste. The owner submits; nothing here has
 | Repository | <https://github.com/ometere123/rehearse> |
 | Live judge server | <https://rehearse-judge.onrender.com> (free hosting; allow a minute for a cold start) |
 | SonarQube dashboard | <https://sonarcloud.io/dashboard?id=ometere123_rehearse> |
+| Demo video (2 min 11 s) | [`runs/demo/demo.mp4`](../runs/demo/demo.mp4) |
 | Unattended run | [`runs/night-shift-01`](../runs/night-shift-01) |
 | Pull-the-plug test | [`runs/pull-the-plug-01`](../runs/pull-the-plug-01) |
 | Tirion sessions and cost ledger | [`evidence/tirion`](../evidence/tirion) |
@@ -21,6 +22,15 @@ business data instead of trusting exit code 0, lets an agent propose one narrow 
 Tirion, requires a SonarQube result on that exact change, survives being killed mid-run without
 repeating a committed action, and leaves a morning report with verifiable evidence. All data is
 synthetic.
+
+## Results to quote
+
+- Night shift: 23,399 consecutive seconds, 78 cycles, all with the outcome their scenario expects, no
+  human intervention, $0.057 of model use.
+- 20 schema-migration repairs passed SonarQube and replayed 30/30; 19 killed runs resumed; 19 corrupt
+  backups were refused.
+- An independent audit found 0 repeated effects. The shift's own report says 9: that is a counting
+  bug, explained in [`runs/night-shift-01/NOTES.md`](../runs/night-shift-01/NOTES.md). Say so if asked.
 
 ## Feedback on the sponsor tools
 

@@ -51,8 +51,8 @@ Status values: **PASS** (verified, evidence named), **PENDING** (in progress), *
 | R-44 | Usage budgets and caps enforced | PASS | `budget.test.ts`; `evidence/tirion/ledger.jsonl` |
 | R-45 | Operational readme | PASS | `README.md` Operations; `docs/ops-and-resume.md` |
 | R-46 | Claim-to-evidence matrix | PASS | below |
-| R-47 | Demo of at most three minutes | NOT RUN | — |
-| R-48 | Submission pack; owner submits | PENDING / OWNER | — |
+| R-47 | Demo of at most three minutes | PASS | `runs/demo/demo.mp4` (131 s, captions, no sound), recorded from live execution by `scripts/record-demo.mjs`; speed-ups are labelled on screen |
+| R-48 | Submission pack; owner submits | PASS / OWNER TO SUBMIT | `docs/SUBMISSION.md`; nothing has been submitted |
 
 ## Claims and what backs them
 

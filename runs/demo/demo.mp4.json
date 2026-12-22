@@ -1,0 +1,44 @@
+{
+  "revision": "f3f537f4f474195685f29fd9f80cfa008e9ee734",
+  "mode": "live",
+  "runId": "6ef8bc7a-39c7-4921-b087-f01091aa562e",
+  "startedAt": "2026-12-22T10:54:01.643Z",
+  "endedAt": "2026-12-22T10:56:43.325Z",
+  "segments": [
+    {
+      "name": "title",
+      "realSeconds": 4.779,
+      "shownSeconds": 4
+    },
+    {
+      "name": "home",
+      "realSeconds": 10.437,
+      "shownSeconds": 10.437
+    },
+    {
+      "name": "agents",
+      "realSeconds": 67.132,
+      "shownSeconds": 55
+    },
+    {
+      "name": "plug",
+      "realSeconds": 32.141,
+      "shownSeconds": 32.141
+    },
+    {
+      "name": "judge",
+      "realSeconds": 8.778,
+      "shownSeconds": 8.778
+    },
+    {
+      "name": "shift",
+      "realSeconds": 9.49,
+      "shownSeconds": 9.49
+    },
+    {
+      "name": "closing",
+      "realSeconds": 6.381,
+      "shownSeconds": 6
+    }
+  ]
+}
