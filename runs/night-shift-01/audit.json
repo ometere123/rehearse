@@ -1,0 +1,1986 @@
+{
+  "shiftDir": "/home/user/rehearse-shift/runs/night-shift-01",
+  "runs": [
+    {
+      "runtime": "01",
+      "runId": "9dbc5e6f-8e1e-4a46-b382-6a785d1c4a4e",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "02",
+      "runId": "e0ad6810-5712-4c8e-8e25-258ab327a6f5",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "03",
+      "runId": "df55b4fc-a5e8-42cd-a84b-ecf2378a0448",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "reconciled": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "04",
+      "runId": "ba95593a-d760-4120-9070-7c3ac64619be",
+      "ordersBefore": null,
+      "ordersAfter": null,
+      "ordersAdded": 0,
+      "idempotencyRowsBefore": null,
+      "idempotencyRowsAfter": null,
+      "idempotencyRowsAdded": 0,
+      "committedRestoreSnapshots": 0,
+      "committedOrderFlows": 0,
+      "dispositions": {
+        "restore_snapshot": {},
+        "order_flow": {}
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": true,
+      "refusedBackupError": "ba95593a-d760-4120-9070-7c3ac64619be backup database: file is not a database",
+      "unknown": []
+    },
+    {
+      "runtime": "05",
+      "runId": "254ff67c-1c22-474c-af3a-478777dd0454",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "06",
+      "runId": "c8758a65-d8e7-4afd-bfac-99e31218b734",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "07",
+      "runId": "c4970d17-44d8-42d1-a766-df45bde6175e",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "reconciled": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 1,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "08",
+      "runId": "c29fa572-47df-4d53-b6fd-ff29df182e29",
+      "ordersBefore": null,
+      "ordersAfter": null,
+      "ordersAdded": 0,
+      "idempotencyRowsBefore": null,
+      "idempotencyRowsAfter": null,
+      "idempotencyRowsAdded": 0,
+      "committedRestoreSnapshots": 0,
+      "committedOrderFlows": 0,
+      "dispositions": {
+        "restore_snapshot": {},
+        "order_flow": {}
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": true,
+      "refusedBackupError": "c29fa572-47df-4d53-b6fd-ff29df182e29 backup database: file is not a database",
+      "unknown": []
+    },
+    {
+      "runtime": "09",
+      "runId": "d633e55d-ecae-4863-8171-9e7d5eb26a2c",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "10",
+      "runId": "53f7df2e-db21-4efa-b98e-2231ee48107c",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "11",
+      "runId": "74231067-cb68-456c-8da8-274434fe7bcd",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "reconciled": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "12",
+      "runId": "ce03f354-5dee-49ba-babc-373de0c12775",
+      "ordersBefore": null,
+      "ordersAfter": null,
+      "ordersAdded": 0,
+      "idempotencyRowsBefore": null,
+      "idempotencyRowsAfter": null,
+      "idempotencyRowsAdded": 0,
+      "committedRestoreSnapshots": 0,
+      "committedOrderFlows": 0,
+      "dispositions": {
+        "restore_snapshot": {},
+        "order_flow": {}
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": true,
+      "refusedBackupError": "ce03f354-5dee-49ba-babc-373de0c12775 backup database: file is not a database",
+      "unknown": []
+    },
+    {
+      "runtime": "13",
+      "runId": "1f423231-f38c-477f-8c8e-6d0b1b4882e7",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "14",
+      "runId": "7c9eaab5-ed68-441d-9645-35986fbfbfed",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "15",
+      "runId": "cc4eeecf-628f-4503-8c2a-a82435349181",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "reconciled": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 1,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "16",
+      "runId": "c031fc78-8ddd-4add-8e84-72f2fd9cc78c",
+      "ordersBefore": null,
+      "ordersAfter": null,
+      "ordersAdded": 0,
+      "idempotencyRowsBefore": null,
+      "idempotencyRowsAfter": null,
+      "idempotencyRowsAdded": 0,
+      "committedRestoreSnapshots": 0,
+      "committedOrderFlows": 0,
+      "dispositions": {
+        "restore_snapshot": {},
+        "order_flow": {}
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": true,
+      "refusedBackupError": "c031fc78-8ddd-4add-8e84-72f2fd9cc78c backup database: file is not a database",
+      "unknown": []
+    },
+    {
+      "runtime": "17",
+      "runId": "95870fc1-76f9-4d22-894d-cbc5dfc94984",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "18",
+      "runId": "fa9dfa5f-6b55-43f1-a358-40fb15e1b4e0",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "19",
+      "runId": "79844998-7339-4455-908d-2b6ce0b7a9a9",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "reconciled": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "20",
+      "runId": "beb80c19-a990-4520-9e4b-86c8aa46e87f",
+      "ordersBefore": null,
+      "ordersAfter": null,
+      "ordersAdded": 0,
+      "idempotencyRowsBefore": null,
+      "idempotencyRowsAfter": null,
+      "idempotencyRowsAdded": 0,
+      "committedRestoreSnapshots": 0,
+      "committedOrderFlows": 0,
+      "dispositions": {
+        "restore_snapshot": {},
+        "order_flow": {}
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": true,
+      "refusedBackupError": "beb80c19-a990-4520-9e4b-86c8aa46e87f backup database: ENOENT: no such file or directory, lstat '/home/user/rehearse-shift/runs/night-shift-01/runtime/20/runs/beb80c19-a990-4520-9e4b-86c8aa46e87f/backup/backup.db'",
+      "unknown": []
+    },
+    {
+      "runtime": "21",
+      "runId": "b3c25a91-118b-4f4d-ac40-052def57b90b",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "22",
+      "runId": "df1ed82b-4568-4815-81ed-18146cb06bdd",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "23",
+      "runId": "81198695-a99b-4d89-80e2-6fcfd2d225ea",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "reconciled": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 1,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "24",
+      "runId": "ce2a4519-d3b7-461a-841a-9f9e016fd9ca",
+      "ordersBefore": null,
+      "ordersAfter": null,
+      "ordersAdded": 0,
+      "idempotencyRowsBefore": null,
+      "idempotencyRowsAfter": null,
+      "idempotencyRowsAdded": 0,
+      "committedRestoreSnapshots": 0,
+      "committedOrderFlows": 0,
+      "dispositions": {
+        "restore_snapshot": {},
+        "order_flow": {}
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": true,
+      "refusedBackupError": "ce2a4519-d3b7-461a-841a-9f9e016fd9ca backup database: file is not a database",
+      "unknown": []
+    },
+    {
+      "runtime": "25",
+      "runId": "efe0ac53-b84e-437a-9e3a-0fe03b75785b",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "26",
+      "runId": "0b6391ae-3505-4986-8fb3-1ce97b8170ae",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "27",
+      "runId": "2b30d46b-f18e-426a-a880-150dc436f16f",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "reconciled": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "28",
+      "runId": "3319cdbf-84f6-4873-b88d-a4dd3792bff7",
+      "ordersBefore": null,
+      "ordersAfter": null,
+      "ordersAdded": 0,
+      "idempotencyRowsBefore": null,
+      "idempotencyRowsAfter": null,
+      "idempotencyRowsAdded": 0,
+      "committedRestoreSnapshots": 0,
+      "committedOrderFlows": 0,
+      "dispositions": {
+        "restore_snapshot": {},
+        "order_flow": {}
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": true,
+      "refusedBackupError": "3319cdbf-84f6-4873-b88d-a4dd3792bff7 backup database: file is not a database",
+      "unknown": []
+    },
+    {
+      "runtime": "29",
+      "runId": "c1e27a21-becf-4d07-904e-43c1ff625d35",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "30",
+      "runId": "1454d5f8-fd9c-45a4-bdfc-69d28777e462",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "31",
+      "runId": "950359a2-3f1e-4188-9370-380eabe14c85",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "reconciled": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 1,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "32",
+      "runId": "7e97793c-3ed8-47bd-92ba-c8e2f80f0991",
+      "ordersBefore": null,
+      "ordersAfter": null,
+      "ordersAdded": 0,
+      "idempotencyRowsBefore": null,
+      "idempotencyRowsAfter": null,
+      "idempotencyRowsAdded": 0,
+      "committedRestoreSnapshots": 0,
+      "committedOrderFlows": 0,
+      "dispositions": {
+        "restore_snapshot": {},
+        "order_flow": {}
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": true,
+      "refusedBackupError": "7e97793c-3ed8-47bd-92ba-c8e2f80f0991 backup database: ENOENT: no such file or directory, lstat '/home/user/rehearse-shift/runs/night-shift-01/runtime/32/runs/7e97793c-3ed8-47bd-92ba-c8e2f80f0991/backup/backup.db'",
+      "unknown": []
+    },
+    {
+      "runtime": "33",
+      "runId": "f51637aa-f527-4689-8dbe-0cd50cd0b230",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "34",
+      "runId": "eee0d156-3d3c-4f1d-beb2-30b26b77e720",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "35",
+      "runId": "548cef36-1e68-453b-a778-a9cf1e92f4d6",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "reconciled": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "36",
+      "runId": "b32aef56-e96b-4c14-b811-5f6624483b26",
+      "ordersBefore": null,
+      "ordersAfter": null,
+      "ordersAdded": 0,
+      "idempotencyRowsBefore": null,
+      "idempotencyRowsAfter": null,
+      "idempotencyRowsAdded": 0,
+      "committedRestoreSnapshots": 0,
+      "committedOrderFlows": 0,
+      "dispositions": {
+        "restore_snapshot": {},
+        "order_flow": {}
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": true,
+      "refusedBackupError": "b32aef56-e96b-4c14-b811-5f6624483b26 backup database: file is not a database",
+      "unknown": []
+    },
+    {
+      "runtime": "37",
+      "runId": "693e474c-7021-4da4-8ffd-733a2f647a33",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "38",
+      "runId": "002acd29-9565-4262-b18f-b646702ac552",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "39",
+      "runId": "a47a042c-6d2e-42e7-93b0-64c90e51c869",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "reconciled": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 1,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "40",
+      "runId": "a79aefce-5a25-4dbc-b189-09171ba3e2ef",
+      "ordersBefore": null,
+      "ordersAfter": null,
+      "ordersAdded": 0,
+      "idempotencyRowsBefore": null,
+      "idempotencyRowsAfter": null,
+      "idempotencyRowsAdded": 0,
+      "committedRestoreSnapshots": 0,
+      "committedOrderFlows": 0,
+      "dispositions": {
+        "restore_snapshot": {},
+        "order_flow": {}
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": true,
+      "refusedBackupError": "a79aefce-5a25-4dbc-b189-09171ba3e2ef backup database: file is not a database",
+      "unknown": []
+    },
+    {
+      "runtime": "41",
+      "runId": "a05e8b94-0ac5-424c-9963-90c580425717",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "42",
+      "runId": "c7014ade-80d3-447c-99ab-c832922d2e3c",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "43",
+      "runId": "46c84804-e3a5-4fb2-a779-c9ad557adc61",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "reconciled": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "44",
+      "runId": "4166bb37-31ba-42c8-9b6a-7dbade55b80e",
+      "ordersBefore": null,
+      "ordersAfter": null,
+      "ordersAdded": 0,
+      "idempotencyRowsBefore": null,
+      "idempotencyRowsAfter": null,
+      "idempotencyRowsAdded": 0,
+      "committedRestoreSnapshots": 0,
+      "committedOrderFlows": 0,
+      "dispositions": {
+        "restore_snapshot": {},
+        "order_flow": {}
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": true,
+      "refusedBackupError": "4166bb37-31ba-42c8-9b6a-7dbade55b80e backup database: file is not a database",
+      "unknown": []
+    },
+    {
+      "runtime": "45",
+      "runId": "a210b66f-b6a0-48dd-a3c7-6f1a73877c3a",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "46",
+      "runId": "ed387509-3d67-489c-8134-7eb0ddae9309",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "47",
+      "runId": "0b9f9623-d0ec-4324-99aa-5705f0c481b0",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "reconciled": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 1,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "48",
+      "runId": "cba4fc9b-3466-4a61-9b9f-d0cd48a98c40",
+      "ordersBefore": null,
+      "ordersAfter": null,
+      "ordersAdded": 0,
+      "idempotencyRowsBefore": null,
+      "idempotencyRowsAfter": null,
+      "idempotencyRowsAdded": 0,
+      "committedRestoreSnapshots": 0,
+      "committedOrderFlows": 0,
+      "dispositions": {
+        "restore_snapshot": {},
+        "order_flow": {}
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": true,
+      "refusedBackupError": "cba4fc9b-3466-4a61-9b9f-d0cd48a98c40 backup database: file is not a database",
+      "unknown": []
+    },
+    {
+      "runtime": "49",
+      "runId": "8056d6eb-5db3-482c-91ca-d8d6dba792e1",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "50",
+      "runId": "7561ddaf-e84a-4b4b-9410-60d9c7f7a71f",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "51",
+      "runId": "db5eb46e-25a2-4e2d-90e2-cadb33b38901",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "reconciled": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "52",
+      "runId": "e42fd23f-7850-4963-be71-a5a7909619e8",
+      "ordersBefore": null,
+      "ordersAfter": null,
+      "ordersAdded": 0,
+      "idempotencyRowsBefore": null,
+      "idempotencyRowsAfter": null,
+      "idempotencyRowsAdded": 0,
+      "committedRestoreSnapshots": 0,
+      "committedOrderFlows": 0,
+      "dispositions": {
+        "restore_snapshot": {},
+        "order_flow": {}
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": true,
+      "refusedBackupError": "e42fd23f-7850-4963-be71-a5a7909619e8 backup database: ENOENT: no such file or directory, lstat '/home/user/rehearse-shift/runs/night-shift-01/runtime/52/runs/e42fd23f-7850-4963-be71-a5a7909619e8/backup/backup.db'",
+      "unknown": []
+    },
+    {
+      "runtime": "53",
+      "runId": "c1b8cbcd-1014-4737-aab7-d673c7e1bc45",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "54",
+      "runId": "fbd4f2fa-9a5d-4a61-b616-f0cde64f96a2",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "55",
+      "runId": "78f04349-532d-4e7f-b3c1-04e58f60d581",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "reconciled": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 1,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "56",
+      "runId": "eca4974c-699d-4b7a-a9f3-6b14b91487eb",
+      "ordersBefore": null,
+      "ordersAfter": null,
+      "ordersAdded": 0,
+      "idempotencyRowsBefore": null,
+      "idempotencyRowsAfter": null,
+      "idempotencyRowsAdded": 0,
+      "committedRestoreSnapshots": 0,
+      "committedOrderFlows": 0,
+      "dispositions": {
+        "restore_snapshot": {},
+        "order_flow": {}
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": true,
+      "refusedBackupError": "eca4974c-699d-4b7a-a9f3-6b14b91487eb backup database: file is not a database",
+      "unknown": []
+    },
+    {
+      "runtime": "57",
+      "runId": "218035f8-a383-4b50-a823-965928fd9370",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "58",
+      "runId": "44874a73-19bd-400c-819f-c84faec72788",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "59",
+      "runId": "18056a6c-41e8-45a0-9a00-b7dcd1c09057",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "reconciled": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "60",
+      "runId": "88cf6731-9cec-4cc0-8104-237cf3c84023",
+      "ordersBefore": null,
+      "ordersAfter": null,
+      "ordersAdded": 0,
+      "idempotencyRowsBefore": null,
+      "idempotencyRowsAfter": null,
+      "idempotencyRowsAdded": 0,
+      "committedRestoreSnapshots": 0,
+      "committedOrderFlows": 0,
+      "dispositions": {
+        "restore_snapshot": {},
+        "order_flow": {}
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": true,
+      "refusedBackupError": "88cf6731-9cec-4cc0-8104-237cf3c84023 backup database: ENOENT: no such file or directory, lstat '/home/user/rehearse-shift/runs/night-shift-01/runtime/60/runs/88cf6731-9cec-4cc0-8104-237cf3c84023/backup/backup.db'",
+      "unknown": []
+    },
+    {
+      "runtime": "61",
+      "runId": "bb2a3ed5-3a19-438f-a774-28ed0c61e9d8",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "62",
+      "runId": "16cb348d-ce3f-4b44-9c6a-f0a870936965",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "63",
+      "runId": "959a7bf0-d7d4-479c-a3bd-d64f2faac05d",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "reconciled": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 1,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "64",
+      "runId": "8123f433-a25d-498d-b283-3e0751612307",
+      "ordersBefore": null,
+      "ordersAfter": null,
+      "ordersAdded": 0,
+      "idempotencyRowsBefore": null,
+      "idempotencyRowsAfter": null,
+      "idempotencyRowsAdded": 0,
+      "committedRestoreSnapshots": 0,
+      "committedOrderFlows": 0,
+      "dispositions": {
+        "restore_snapshot": {},
+        "order_flow": {}
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": true,
+      "refusedBackupError": "8123f433-a25d-498d-b283-3e0751612307 backup database: file is not a database",
+      "unknown": []
+    },
+    {
+      "runtime": "65",
+      "runId": "681f545e-e28e-490e-a928-f476141085eb",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "66",
+      "runId": "3880db1b-58eb-40c5-b45a-91c665fb2757",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "67",
+      "runId": "5c5dae9a-57e8-4657-8409-4acb1a5c6210",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "reconciled": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "68",
+      "runId": "8ed8f641-69eb-4453-9924-16c6e0bc28f4",
+      "ordersBefore": null,
+      "ordersAfter": null,
+      "ordersAdded": 0,
+      "idempotencyRowsBefore": null,
+      "idempotencyRowsAfter": null,
+      "idempotencyRowsAdded": 0,
+      "committedRestoreSnapshots": 0,
+      "committedOrderFlows": 0,
+      "dispositions": {
+        "restore_snapshot": {},
+        "order_flow": {}
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": true,
+      "refusedBackupError": "8ed8f641-69eb-4453-9924-16c6e0bc28f4 backup database: ENOENT: no such file or directory, lstat '/home/user/rehearse-shift/runs/night-shift-01/runtime/68/runs/8ed8f641-69eb-4453-9924-16c6e0bc28f4/backup/backup.db'",
+      "unknown": []
+    },
+    {
+      "runtime": "69",
+      "runId": "20343436-4b90-4c0c-9f50-011eac7452e4",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "70",
+      "runId": "247fb2c7-4861-49fb-be4b-ee4b07b3ebed",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "71",
+      "runId": "3a7ed6ee-2ae1-4e1b-9ea4-a8d6759935f6",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "reconciled": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 1,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "72",
+      "runId": "80383e2b-b37b-43e7-992b-062cafec844c",
+      "ordersBefore": null,
+      "ordersAfter": null,
+      "ordersAdded": 0,
+      "idempotencyRowsBefore": null,
+      "idempotencyRowsAfter": null,
+      "idempotencyRowsAdded": 0,
+      "committedRestoreSnapshots": 0,
+      "committedOrderFlows": 0,
+      "dispositions": {
+        "restore_snapshot": {},
+        "order_flow": {}
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": true,
+      "refusedBackupError": "80383e2b-b37b-43e7-992b-062cafec844c backup database: file is not a database",
+      "unknown": []
+    },
+    {
+      "runtime": "73",
+      "runId": "572fc960-3984-40a0-83cb-1456abc2686f",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "74",
+      "runId": "96fad443-42d8-4b5b-b4e1-07c502ab45ce",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "75",
+      "runId": "e8aebfd1-23c1-4d9d-bf75-59350a367e69",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "reconciled": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "76",
+      "runId": "f8254cc0-c4bf-4736-80bf-a1d7d2c663e5",
+      "ordersBefore": null,
+      "ordersAfter": null,
+      "ordersAdded": 0,
+      "idempotencyRowsBefore": null,
+      "idempotencyRowsAfter": null,
+      "idempotencyRowsAdded": 0,
+      "committedRestoreSnapshots": 0,
+      "committedOrderFlows": 0,
+      "dispositions": {
+        "restore_snapshot": {},
+        "order_flow": {}
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": true,
+      "refusedBackupError": "f8254cc0-c4bf-4736-80bf-a1d7d2c663e5 backup database: file is not a database",
+      "unknown": []
+    },
+    {
+      "runtime": "77",
+      "runId": "b5879e5f-e824-41ba-851c-6fca08eef72d",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    },
+    {
+      "runtime": "78",
+      "runId": "dcdc8b62-82b4-4e85-9f10-f938eb253624",
+      "ordersBefore": 36,
+      "ordersAfter": 37,
+      "ordersAdded": 1,
+      "idempotencyRowsBefore": 0,
+      "idempotencyRowsAfter": 1,
+      "idempotencyRowsAdded": 1,
+      "committedRestoreSnapshots": 1,
+      "committedOrderFlows": 1,
+      "dispositions": {
+        "restore_snapshot": {
+          "executed": 1
+        },
+        "order_flow": {
+          "executed": 1
+        }
+      },
+      "duplicates": 0,
+      "duplicateEffectsInShift": 0,
+      "refused": false,
+      "refusedBackupError": null,
+      "unknown": []
+    }
+  ],
+  "totals": {
+    "ordersAdded": 59,
+    "idempotencyRowsAdded": 59,
+    "committedRestoreSnapshots": 59,
+    "committedOrderFlows": 59,
+    "duplicates": 0,
+    "dispositions": {
+      "restore_snapshot": {
+        "executed": 49,
+        "reconciled": 10
+      },
+      "order_flow": {
+        "executed": 50,
+        "reconciled": 9
+      }
+    }
+  },
+  "disagreements": [
+    "c4970d17-44d8-42d1-a766-df45bde6175e: shift duplicateEffects=1 but audited duplicates=0",
+    "cc4eeecf-628f-4503-8c2a-a82435349181: shift duplicateEffects=1 but audited duplicates=0",
+    "81198695-a99b-4d89-80e2-6fcfd2d225ea: shift duplicateEffects=1 but audited duplicates=0",
+    "950359a2-3f1e-4188-9370-380eabe14c85: shift duplicateEffects=1 but audited duplicates=0",
+    "a47a042c-6d2e-42e7-93b0-64c90e51c869: shift duplicateEffects=1 but audited duplicates=0",
+    "0b9f9623-d0ec-4324-99aa-5705f0c481b0: shift duplicateEffects=1 but audited duplicates=0",
+    "78f04349-532d-4e7f-b3c1-04e58f60d581: shift duplicateEffects=1 but audited duplicates=0",
+    "959a7bf0-d7d4-479c-a3bd-d64f2faac05d: shift duplicateEffects=1 but audited duplicates=0",
+    "3a7ed6ee-2ae1-4e1b-9ea4-a8d6759935f6: shift duplicateEffects=1 but audited duplicates=0"
+  ],
+  "unknown": [],
+  "refused": [
+    {
+      "runId": "ba95593a-d760-4120-9070-7c3ac64619be",
+      "error": "ba95593a-d760-4120-9070-7c3ac64619be backup database: file is not a database"
+    },
+    {
+      "runId": "c29fa572-47df-4d53-b6fd-ff29df182e29",
+      "error": "c29fa572-47df-4d53-b6fd-ff29df182e29 backup database: file is not a database"
+    },
+    {
+      "runId": "ce03f354-5dee-49ba-babc-373de0c12775",
+      "error": "ce03f354-5dee-49ba-babc-373de0c12775 backup database: file is not a database"
+    },
+    {
+      "runId": "c031fc78-8ddd-4add-8e84-72f2fd9cc78c",
+      "error": "c031fc78-8ddd-4add-8e84-72f2fd9cc78c backup database: file is not a database"
+    },
+    {
+      "runId": "beb80c19-a990-4520-9e4b-86c8aa46e87f",
+      "error": "beb80c19-a990-4520-9e4b-86c8aa46e87f backup database: ENOENT: no such file or directory, lstat '/home/user/rehearse-shift/runs/night-shift-01/runtime/20/runs/beb80c19-a990-4520-9e4b-86c8aa46e87f/backup/backup.db'"
+    },
+    {
+      "runId": "ce2a4519-d3b7-461a-841a-9f9e016fd9ca",
+      "error": "ce2a4519-d3b7-461a-841a-9f9e016fd9ca backup database: file is not a database"
+    },
+    {
+      "runId": "3319cdbf-84f6-4873-b88d-a4dd3792bff7",
+      "error": "3319cdbf-84f6-4873-b88d-a4dd3792bff7 backup database: file is not a database"
+    },
+    {
+      "runId": "7e97793c-3ed8-47bd-92ba-c8e2f80f0991",
+      "error": "7e97793c-3ed8-47bd-92ba-c8e2f80f0991 backup database: ENOENT: no such file or directory, lstat '/home/user/rehearse-shift/runs/night-shift-01/runtime/32/runs/7e97793c-3ed8-47bd-92ba-c8e2f80f0991/backup/backup.db'"
+    },
+    {
+      "runId": "b32aef56-e96b-4c14-b811-5f6624483b26",
+      "error": "b32aef56-e96b-4c14-b811-5f6624483b26 backup database: file is not a database"
+    },
+    {
+      "runId": "a79aefce-5a25-4dbc-b189-09171ba3e2ef",
+      "error": "a79aefce-5a25-4dbc-b189-09171ba3e2ef backup database: file is not a database"
+    },
+    {
+      "runId": "4166bb37-31ba-42c8-9b6a-7dbade55b80e",
+      "error": "4166bb37-31ba-42c8-9b6a-7dbade55b80e backup database: file is not a database"
+    },
+    {
+      "runId": "cba4fc9b-3466-4a61-9b9f-d0cd48a98c40",
+      "error": "cba4fc9b-3466-4a61-9b9f-d0cd48a98c40 backup database: file is not a database"
+    },
+    {
+      "runId": "e42fd23f-7850-4963-be71-a5a7909619e8",
+      "error": "e42fd23f-7850-4963-be71-a5a7909619e8 backup database: ENOENT: no such file or directory, lstat '/home/user/rehearse-shift/runs/night-shift-01/runtime/52/runs/e42fd23f-7850-4963-be71-a5a7909619e8/backup/backup.db'"
+    },
+    {
+      "runId": "eca4974c-699d-4b7a-a9f3-6b14b91487eb",
+      "error": "eca4974c-699d-4b7a-a9f3-6b14b91487eb backup database: file is not a database"
+    },
+    {
+      "runId": "88cf6731-9cec-4cc0-8104-237cf3c84023",
+      "error": "88cf6731-9cec-4cc0-8104-237cf3c84023 backup database: ENOENT: no such file or directory, lstat '/home/user/rehearse-shift/runs/night-shift-01/runtime/60/runs/88cf6731-9cec-4cc0-8104-237cf3c84023/backup/backup.db'"
+    },
+    {
+      "runId": "8123f433-a25d-498d-b283-3e0751612307",
+      "error": "8123f433-a25d-498d-b283-3e0751612307 backup database: file is not a database"
+    },
+    {
+      "runId": "8ed8f641-69eb-4453-9924-16c6e0bc28f4",
+      "error": "8ed8f641-69eb-4453-9924-16c6e0bc28f4 backup database: ENOENT: no such file or directory, lstat '/home/user/rehearse-shift/runs/night-shift-01/runtime/68/runs/8ed8f641-69eb-4453-9924-16c6e0bc28f4/backup/backup.db'"
+    },
+    {
+      "runId": "80383e2b-b37b-43e7-992b-062cafec844c",
+      "error": "80383e2b-b37b-43e7-992b-062cafec844c backup database: file is not a database"
+    },
+    {
+      "runId": "f8254cc0-c4bf-4736-80bf-a1d7d2c663e5",
+      "error": "f8254cc0-c4bf-4736-80bf-a1d7d2c663e5 backup database: file is not a database"
+    }
+  ]
+}

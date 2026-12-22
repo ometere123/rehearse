@@ -31,3 +31,24 @@ A read-only run of `scripts/audit-shift.mjs` against the live shift found the sa
 databases show 36 restores, 36 orders and **0 duplicates** at that moment. The S2 runs have no readable
 backup by design; the audit now lists them as refused when nothing was committed for them.
 
+## Final result (the shift ended by its own deadline)
+
+| | |
+|---|---|
+| Start / end (UTC) | 2026-12-22T04:03:45Z / 10:33:45Z |
+| Consecutive seconds | 23,399 (one segment, no restart) |
+| Cycles | 78, all with the outcome their scenario expects |
+| S0 baseline restore | 20 passed |
+| S1 schema migration | 20 passed with a candidate: SonarQube passed, replay 30/30, 20 Tirion sessions |
+| S2 corrupt backup | 19 refused |
+| S3 killed and resumed | 19 passed |
+| Model calls / cost | 454 / $0.057 |
+| False passes, unverified passes, unauthorized operations, human interventions | 0 |
+| Duplicate effects | **0** by the independent audit (the shift's own counter says 9; see above) |
+
+The audit (`audit.json`) reads each run's ledger and databases: 59 restores, 59 orders, 0 duplicates,
+19 refused backups, nothing unknown. It exits non-zero only because it disagrees with the shift's
+counter on the 9 reconciled S3 cycles. All 78 exported bundles (`cycles.tar.gz`) verify.
+
+While the shift ran, work on the website continued in a separate checkout on the same machine; the
+shift ran from its own frozen worktree and nobody touched its process.

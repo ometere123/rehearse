@@ -29,11 +29,11 @@ Status values: **PASS** (verified, evidence named), **PENDING** (in progress), *
 | R-22 | SonarQube analysis of the exact candidate; unknown blocks | PASS | `quality.test.ts`; `live-s1-repair/quality.json` |
 | R-23 | Failing or pending gate cannot promote | PASS | `crew.test.ts` blocked/failed gate cases; `quality.test.ts` |
 | R-24 | `main` passes the unchanged gate | PASS | CI "SonarQube quality gate" step; [dashboard](https://sonarcloud.io/dashboard?id=ometere123_rehearse) |
-| R-25 | Real six-hour unattended log with UTC and heartbeat | PENDING | `runs/night-shift-01` (started 2026-12-22T04:03:47Z) |
-| R-26 | Scheduled scenarios with agent work, not sleep | PENDING | same log: S0, S1, S3, S2 rotation with model calls and Tirion sessions |
+| R-25 | Real six-hour unattended log with UTC and heartbeat | PASS | `runs/night-shift-01`: 23,399 consecutive seconds from 2026-12-22T04:03:45Z, one segment, heartbeat every 60 s |
+| R-26 | Scheduled scenarios with agent work, not sleep | PASS | 78 cycles (S0/S1/S3/S2 rotation), 454 model calls, 20 Tirion repair sessions; `runs/night-shift-01/NOTES.md` |
 | R-27 | Separate pull-the-plug restart | PASS | `runs/pull-the-plug-01` (live, SIGKILL, resume, bundle) |
 | R-28 | Public repository without secrets; OSS license | PASS | this repository; `LICENSE` (MIT) |
-| R-29 | No credentials anywhere | PENDING | export secret scan (`evidence.test.ts`); final repository scan after the shift |
+| R-29 | No credentials anywhere | PASS | export secret scan (`evidence.test.ts`); git history, compressed sessions and shift archive scanned after the shift: no hits |
 | R-30 | Home distinguishes live, replay, fixture | PASS | `web.test.ts` "source labels" |
 | R-31 | Guest judge inspects without an account | PASS | <https://rehearse-judge.onrender.com/judge> |
 | R-32 | Live run only with a configured runner | PASS | `web.test.ts` "public mode disables live"; public POST returns 403 |
