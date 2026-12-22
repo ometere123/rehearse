@@ -67,7 +67,7 @@ function diagram(caption: string, name: string): string {
   } catch { return `<p>${inline(caption)}</p>`; }
 }
 
-function slug(value: string): string {
+export function slug(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9\s-]/g, '').trim().replace(/\s+/g, '-');
 }
 
@@ -96,7 +96,7 @@ function renderTable(lines: string[], start: number): { html: string; next: numb
   let next = start + 2;
   while (next < lines.length && (lines[next] ?? '').includes('|')) rows.push(splitRow(lines[next++] ?? ''));
   const heading = headers.map((cell) => `<th scope="col">${inline(cell)}</th>`).join('');
-  const body = rows.map((row) => `<tr>${headers.map((_, column) => `<td>${inline(row[column] ?? '')}</td>`).join('')}</tr>`).join('');
+  const body = rows.map((row) => `<tr>${headers.map((header, column) => `<td data-label="${escapeHtml(header)}">${inline(row[column] ?? '')}</td>`).join('')}</tr>`).join('');
   return { html: `<div class="docs-table"><table><thead><tr>${heading}</tr></thead><tbody>${body}</tbody></table></div>`, next };
 }
 
@@ -155,7 +155,8 @@ function codeBlock(lines: string[], start: number, language: string): { html: st
   while (index < lines.length && !/^\s*```\s*$/.test(lines[index] ?? '')) content.push(lines[index++] ?? '');
   if (index < lines.length) index += 1;
   const className = language ? ` class="language-${escapeHtml(language)}"` : '';
-  return { html: `<div class="docs-code"><button type="button" class="docs-copy">Copy</button><pre><code${className}>${escapeHtml(content.join('\n'))}</code></pre></div>`, next: index };
+  const label = escapeHtml(language || 'Code');
+  return { html: `<div class="docs-code"><div class="docs-code-header"><span>${label}</span><button type="button" class="docs-copy">Copy</button></div><pre><code${className}>${escapeHtml(content.join('\n'))}</code></pre></div>`, next: index };
 }
 
 export function renderMarkdown(markdown: string): string {

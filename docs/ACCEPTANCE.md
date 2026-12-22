@@ -51,7 +51,7 @@ Status values: **PASS** (verified, evidence named), **PENDING** (in progress), *
 | R-44 | Usage budgets and caps enforced | PASS | `budget.test.ts`; `evidence/tirion/ledger.jsonl` |
 | R-45 | Operational readme | PASS | `README.md` Operations; `docs/ops-and-resume.md` |
 | R-46 | Claim-to-evidence matrix | PASS | below |
-| R-47 | Demo of at most three minutes | PASS | `runs/demo/demo.mp4` (131 s, captions, no sound), recorded from live execution by `scripts/record-demo.mjs`; speed-ups are labelled on screen |
+| R-47 | Demo of at most three minutes | PASS | `docs/video/rehearse-launch.mp4`; earlier `runs/demo/demo.mp4` (131 s, captions, no sound), recorded from live execution by `scripts/record-demo.mjs`; speed-ups are labelled on screen |
 | R-48 | Submission pack; owner submits | PASS / OWNER TO SUBMIT | `docs/SUBMISSION.md`; nothing has been submitted |
 
 ## Claims and what backs them
@@ -61,7 +61,8 @@ Status values: **PASS** (verified, evidence named), **PENDING** (in progress), *
 | A recipe can exit cleanly, serve health, and still corrupt money values | actual (synthetic data) | `live-s1-repair`: `data_digest` and `order_total_invariant` fail on the original recipe |
 | Tirion proposed the fix and SonarQube passed that exact change | actual | `live-s1-repair/patches/candidate.diff`, `quality.json` |
 | A killed run resumes without repeating an effect | actual | `runs/pull-the-plug-02` |
-| Public judge site runs rehearsals | fixture | local deterministic mode, scripted model, no paid calls |
+| Public judge site runs S0, S2 and S3 live | actual (synthetic data) | `src/web/live.ts`, `test/live.test.ts`; capped in `src/web/quota.ts` |
+| Public judge site sandbox rehearsals | fixture | local deterministic mode, scripted model, no paid calls |
 | Recorded bundles shown on the site | replay | verified from disk; not re-executed |
 | RTO and RPO | actual on synthetic fixtures | not a production benchmark |
 | SonarQube would catch the S1 money defect | **false** | it did not; only the business oracle does |

@@ -1,6 +1,6 @@
 import type { VerifyResult } from '../../evidence/verify.ts';
 import type { ReportDocument } from '../../report/report.ts';
-import { definitionList, esc, page, shortValue, table, tagStatus, valueMarkup } from './shared.ts';
+import { esc, page, shortValue, table, tagStatus, valueMarkup } from './shared.ts';
 
 export interface EvidenceViewData {
   id: string;
@@ -46,6 +46,38 @@ function patchView(patch: string | undefined): string {
   return `<pre class="diff">${lines.join('\n')}</pre>`;
 }
 
+function readableUtc(value: unknown): string {
+  if (typeof value !== 'string') return 'unknown';
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return 'unknown';
+  return `${date.toLocaleString('en-GB', { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'medium' })} UTC`;
+}
+
+function singleLimitation(value: unknown): string {
+  if (typeof value !== 'string' || !value.trim()) return 'Limitations were not recorded.';
+  const sentence = value.trim().split(/(?<=[.!?])\s+/)[0] ?? 'Limitations were not recorded.';
+  return /[.!?]$/.test(sentence) ? sentence : `${sentence}.`;
+}
+
+function receiptView(data: EvidenceViewData): string {
+  const receipt = data.receipt;
+  if (!receipt) return '<section class="panel evidence-receipt"><p class="error">Receipt unavailable.</p></section>';
+  const checkCounts = receipt.checks !== null && typeof receipt.checks === 'object' && !Array.isArray(receipt.checks)
+    ? receipt.checks as Record<string, unknown> : {};
+  const checks = `${String(checkCounts.pass ?? 0)} passed, ${String(checkCounts.fail ?? 0)} failed, ${String(checkCounts.unknown ?? 0)} unknown`;
+  const result = receipt.verdict ?? 'unknown';
+  const rows = [
+    ['Result', esc(result)], ['Checks', esc(checks)], ['Checkpoints', esc(receipt.checkpoints ?? 'unknown')],
+    ['Finished', esc(readableUtc(receipt.endedAt))], ['Mode', esc(receipt.mode ?? 'unknown')],
+    ['Code revision', shortValue(receipt.revision)], ['Spec digest', shortValue(receipt.specHash)],
+    ['Manifest digest', shortValue(receipt.manifestSha256)],
+  ];
+  const limitationValue = Array.isArray(receipt.limitations) ? receipt.limitations[0] : receipt.limitations;
+  const limitation = singleLimitation(limitationValue);
+  const body = rows.map(([label, value]) => `<tr><th scope="row">${label}</th><td>${value}</td></tr>`).join('');
+  return `<section class="panel evidence-receipt"><table><tbody>${body}</tbody></table><p class="receipt-limitation">${esc(limitation)}</p></section>`;
+}
+
 function qualityView(data: EvidenceViewData): string {
   const quality = data.quality ?? {};
   const link = quality.dashboardUrl ?? quality.link ?? quality.url ?? data.report?.sonar.link;
@@ -62,9 +94,9 @@ export function evidenceView(data: EvidenceViewData): string {
     : '<p class="error">Unknown: no exported bundle has been verified.</p>';
   const checks = data.report?.checks ?? [];
   const checkTable = checks.length ? table(['Check', 'Outcome', 'Expected', 'Observed'], checks.map((check) => [
-    esc(check.checkId), tagStatus(check.outcome), valueMarkup(check.expected, 'expected'), valueMarkup(check.observed, 'observed'),
+    esc(check.checkId), tagStatus(check.outcome), `expected: ${valueMarkup(check.expected, 'expected')}`, `observed: ${valueMarkup(check.observed, 'observed')}`,
   ])) : '<p class="error">Unknown: no business checks recorded.</p>';
-  const receipt = data.receipt ? definitionList(data.receipt) : '<p class="error">Receipt unavailable.</p>';
+  const receipt = receiptView(data);
   const checkpointRows = entries(data.checkpoints).map((item) => [esc(item.seq ?? 'unknown'), shortValue(item.hash), esc(item.created_at ?? item.createdAt ?? 'unknown')]);
   const checkpointTable = checkpointRows.length ? table(['Sequence', 'SHA-256', 'Created'], checkpointRows) : '<p>No checkpoint details recorded.</p>';
   const body = `<section><h2>Provenance and scope</h2>${verification}
@@ -76,5 +108,8 @@ export function evidenceView(data: EvidenceViewData): string {
     <section><h2>Checkpoints</h2>${checkpointTable}</section>
     <section><h2>Patch diff</h2>${patchView(data.patch)}</section>
     <section><h2>SonarQube</h2>${qualityView(data)}</section>`;
-  return page(`Evidence · ${data.id}`, data.source, body, false, `/runs/${data.id}/evidence`);
+  const recorded = Boolean(data.manifest && data.receipt);
+  const source = recorded ? 'RECORDED' : data.source;
+  const shortId = data.id.slice(0, 8);
+  return page('Evidence', source, body, false, `/runs/${data.id}/evidence`, '', shortId);
 }

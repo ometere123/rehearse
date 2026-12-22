@@ -220,14 +220,21 @@ test('public live endpoint validates exact payload and leaves operator endpoint 
 
 test('finished live client output includes summaries, restart groups and bounded polling', () => {
   assert.match(LIVE_JS, /Starting the run…/);
-  assert.ok(LIVE_JS.includes('Process 1 (killed)'));
-  assert.ok(LIVE_JS.includes('Process 2 (resumed)'));
-  assert.match(LIVE_JS, /Committed restore count/);
-  assert.match(LIVE_JS, /Committed order count/);
-  assert.match(LIVE_JS, /Result: /);
-  assert.match(LIVE_JS, /backup refused/);
-  assert.match(LIVE_JS, /if\(data\.reporterNote\)/);
+  assert.ok(LIVE_JS.includes("heading.textContent='Process '+process"));
+  assert.match(LIVE_JS, /Killed with SIGKILL, right after the restore/);
+  assert.match(LIVE_JS, /Resumed from checkpoint/);
+  assert.match(LIVE_JS, /Refused\. No agent and no restore ran\./);
+  assert.match(LIVE_JS, /1 restore · 1 order · nothing done twice/);
+  assert.match(LIVE_JS, /Reporter agent wrote/);
+  assert.match(LIVE_JS, /runs\+' of '\+runLimit\+' runs used today/);
   assert.doesNotMatch(LIVE_JS, /Verdict:|step\.actor|step\.ms\+' ms'/);
+  assert.match(LIVE_JS, /if\(data\.scenario==='S3'&&restore===1&&orderCount===1\)/);
+  assert.match(LIVE_JS, /live-figures/);
+  assert.match(LIVE_JS, /checks passed/);
+  assert.match(LIVE_JS, /agent calls/);
+  assert.match(LIVE_JS, /'cost'/);
+  assert.match(LIVE_JS, /'working time'/);
+  assert.ok(LIVE_JS.includes("replaceAll('**','')"));
   assert.ok(LIVE_JS.includes('toFixed(6)'));
   assert.match(LIVE_JS, /360000/);
   assert.match(LIVE_JS, /5000/);

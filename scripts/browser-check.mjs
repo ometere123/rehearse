@@ -75,9 +75,9 @@ try {
   await keyboardTo(page, 'Judge');
   await page.waitForURL('**/judge');
   await keyboardTo(page, 'Verify this evidence');
-  await page.waitForFunction(() => document.querySelector('[role=status]')?.textContent?.includes('"ok":true'));
+  await page.waitForFunction(() => document.querySelector('[data-live-status]')?.textContent?.startsWith('Evidence is valid.'));
   await keyboardTo(page, 'Tamper a copy and verify again');
-  await page.waitForFunction(() => document.querySelector('[role=status]')?.textContent?.includes('Verification rejected'));
+  await page.waitForFunction(() => document.querySelector('[data-live-status]')?.textContent?.startsWith('Evidence verification failed: '));
   await keyboardTo(page, 'Run S0 sandbox rehearsal');
   await page.waitForFunction(() => document.querySelector('[data-live-status] a')?.textContent?.includes('Open completed run'), null, { timeout: 30_000 });
   await keyboardTo(page, 'Open completed run');

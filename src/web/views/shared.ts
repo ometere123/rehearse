@@ -53,7 +53,7 @@ function navigation(pathname: string): string {
   const links = [['/', 'Overview'], ['/workspace', 'Workspace'], ['/runs', 'Runs'],
     ['/judge', 'Judge'], ['/docs', 'Docs']];
   return links.map(([href, label]) => {
-    const active = pathname === href || (href === '/runs' && pathname.startsWith('/runs/'));
+    const active = pathname === href || (href === '/runs' && pathname.startsWith('/runs/')) || (href === '/docs' && pathname.startsWith('/docs/'));
     return `<a href="${href}"${active ? ' aria-current="page"' : ''}>${label}</a>`;
   }).join('');
 }
@@ -65,12 +65,12 @@ function mark(): string {
   </svg>`;
 }
 
-export function page(title: string, source: string, content: string, script = false, pathname = '/'): string {
+export function page(title: string, source: string, content: string, script = false, pathname = '/', eyebrow = '', headingAside = ''): string {
   const isHome = pathname === '/';
   const isDetail = /^\/(runs|reports)\/[^/]+/.test(pathname);
   const crumbs = isDetail ? '<p class="breadcrumb"><a href="/runs">Runs</a> / Details</p>' : '';
   const sourceBadge = source ? `<span class="source">${esc(source)}</span>` : '';
-  const heading = isHome ? '' : `<div class="page-heading"><h1>${esc(title)}</h1>${sourceBadge}</div>`;
+  const heading = isHome ? '' : `<div class="page-heading">${eyebrow ? `<p class="docs-eyebrow">${esc(eyebrow)}</p>` : ''}<h1>${esc(title)}</h1>${headingAside ? `<span class="heading-aside">${esc(headingAside)}</span>` : ''}${sourceBadge}</div>`;
   const scripts = '<script src="/app.js" defer></script>' + (script
     ? '<script src="/timeline.js" defer></script><script src="/preview.js" defer></script>' : '') +
     (pathname === '/judge' ? '<script src="/live.js" defer></script>' : '') +

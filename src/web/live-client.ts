@@ -5,34 +5,62 @@ export const LIVE_JS = `document.addEventListener('DOMContentLoaded',()=>{
   const progress=root.querySelector('[data-live-progress]');const result=root.querySelector('[data-live-result]');let busy=false;
   const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   async function refresh(){try{const response=await fetch('/api/judge/live');const data=await response.json();
-    if(caps)caps.textContent='Caps: $0.01 per run; 25 runs and $0.05 per UTC day; $0.25 lifetime. Today: '+data.runsUsedToday+'/25 runs, $'+Number(data.spendTodayUsd||0).toFixed(4)+'/$0.05.';
+    if(caps){const runs=Number(data.runsUsedToday);const runLimit=Number(data.runsLimitToday);const spend=Number(data.spendTodayUsd);const spendLimit=Number(data.spendDailyCapUsd);
+      caps.textContent=runs+' of '+runLimit+' runs used today · $'+spend.toFixed(4)+' of $'+spendLimit.toFixed(2)+' · at most $0.01 a run';
+      if(typeof data.reason==='string'&&data.reason.toLowerCase().includes('cap'))caps.textContent+=' · '+data.reason}
     const unavailable=!data.available||data.busy||busy;for(const button of buttons)button.disabled=unavailable;
     if(reason){reason.textContent=data.reason||(data.busy||busy?'A live run is already in progress. Try again in a minute.':'');reason.hidden=!reason.textContent}
   }catch{for(const button of buttons)button.disabled=true;if(reason){reason.textContent='Live availability could not be confirmed.';reason.hidden=false}}}
-  function addItem(parent,text){const item=document.createElement('li');item.textContent=text;parent.append(item)}
-  function stepLabel(step){const node=step.node.replace(/[._-]+/g,' ');return node.charAt(0).toUpperCase()+node.slice(1)+' · '+(step.status==='finished'?'completed':step.status)+' · '+(Number(step.ms)/1000).toFixed(1)+' s'}
+  const names={validate:'Backup check',planner:'Planner',plan_gate:'Plan check',recovery:'Recovery agent',restore:'Restore',start_service:'Start service',order_flow:'Test order',verify:'Business checks',reporter_facts:'Facts for report',reporter:'Reporter',finalize:'Finish',apply_recipe:'Apply recipe',diagnose:'Diagnose',diagnoser:'Diagnoser',repair_brief:'Repair brief',repair:'Repair',replay:'Replay',quality:'Quality gate'};
+  const agents=new Set(['planner','recovery','diagnoser','repair_brief','reporter']);
+  const order=['validate','planner','plan_gate','recovery','restore','apply_recipe','start_service','order_flow','verify','diagnose','diagnoser','repair_brief','repair','replay','quality','reporter_facts','reporter','finalize'];
+  function makeStep(step,data){
+    const item=document.createElement('li');item.className='live-step';
+    let status=step.status||'pending';
+    if(data.scenario==='S3'&&step.process===1&&status==='started')status='interrupted';
+    const safeStatus=['started','finished','failed','blocked','retrying','interrupted'].includes(status)?status:'pending';
+    item.classList.add('live-step-'+safeStatus);
+    const dot=document.createElement('span');dot.className='live-step-dot';dot.setAttribute('aria-hidden','true');item.append(dot);
+    const label=document.createElement('span');label.textContent=names[step.node]||String(step.node).replace(/[._-]+/g,' ');
+    if(agents.has(step.node)){const chip=document.createElement('span');chip.className='live-agent';chip.textContent='agent';label.append(' ',chip)}
+    if(status==='interrupted')label.append(' · interrupted');else if(status==='finished')label.append(' · completed');else if(status!=='started')label.append(' · '+status);
+    item.append(label);const time=document.createElement('span');time.className='live-step-time';time.textContent=(Number(step.ms)/1000).toFixed(1)+' s';item.append(time);return item;
+  }
   function renderSteps(data){
     if(!progress)return;progress.replaceChildren();
-    for(const phase of data.phases||[])addItem(progress,phase);
+    const steps=(data.workflow||[]).filter(step=>step.node!=='input'&&step.node!=='output');
     if(data.scenario==='S3'){
-      for(const process of [1,2]){const group=document.createElement('li');const heading=document.createElement('strong');heading.textContent=process===1?'Process 1 (killed)':'Process 2 (resumed)';group.append(heading);
-        const steps=document.createElement('ul');for(const step of data.workflow||[]){if(step.process===process)addItem(steps,stepLabel(step))}
-        group.append(steps);progress.append(group)}
-      const operations=data.operations||{};
-      addItem(progress,'Committed restore count: '+Number(operations.restore_snapshot?.count||0));
-      addItem(progress,'Committed order count: '+Number(operations.order_flow?.count||0));
-      return;
+      const columns=document.createElement('div');columns.className='live-timelines';
+      for(const process of [1,2]){
+        const group=document.createElement('section');group.className='live-process';const heading=document.createElement('h3');heading.textContent='Process '+process;group.append(heading);
+        const list=document.createElement('ol');list.className='live-steps';
+        const processSteps=steps.filter(step=>step.process===process).sort((a,b)=>order.indexOf(a.node)-order.indexOf(b.node));
+        for(const step of processSteps)list.append(makeStep(step,data));
+        if(process===1&&(data.phases||[]).some(phase=>phase.includes('Killed (SIGKILL)'))){const killed=document.createElement('li');killed.className='live-event live-event-killed';killed.textContent='Killed with SIGKILL, right after the restore';list.append(killed)}
+        if(process===2){const resumed=(data.phases||[]).find(phase=>phase.includes('resumed from checkpoint'));if(resumed){const marker=document.createElement('li');marker.className='live-event live-event-resumed';marker.textContent='Resumed from checkpoint '+(resumed.match(/checkpoint (\\d+)/i)?.[1]||'unknown');list.prepend(marker)}}
+        group.append(list);columns.append(group)
+      }
+      progress.append(columns);return;
     }
-    for(const step of data.workflow||[])addItem(progress,stepLabel(step));
+    const list=document.createElement('ol');list.className='live-steps';
+    for(const step of steps.sort((a,b)=>order.indexOf(a.node)-order.indexOf(b.node)))list.append(makeStep(step,data));
+    progress.append(list);
   }
+  function figure(parent,value,label){const item=document.createElement('div');item.className='live-figure';const strong=document.createElement('strong');strong.textContent=value;const caption=document.createElement('span');caption.textContent=label;item.append(strong,caption);parent.append(item)}
   function renderSummary(id,data){
-    if(!result)return;const summary=document.createElement('section');summary.setAttribute('aria-label','Live run summary');
-    const heading=document.createElement('strong');heading.textContent='Run summary';summary.append(heading);
-    const checks=data.checks||{};const resultText='Result: '+data.state+(data.scenario==='S2'&&data.state==='blocked'?' (backup refused)':'');
-    const values=[resultText,'Checks passed: '+Number(checks.passed||0)+'/'+Number(checks.total||0),'Agent calls: '+Number(data.agentCalls||0),'Cost: $'+Number(data.costUsd||0).toFixed(6)];
-    if(data.reporterNote)values.push('Reporter note: '+data.reporterNote);
-    for(const value of values){const line=document.createElement('p');line.textContent=value;summary.append(line)}
-    const link=document.createElement('a');link.href='/runs/'+encodeURIComponent(id);link.textContent='Open run '+id;summary.append(link);result.replaceChildren(summary);
+    if(!result)return;const summary=document.createElement('section');summary.className='live-result';
+    const state=['passed','blocked','failed','unknown'].includes(data.state)?data.state:'unknown';
+    summary.classList.add('live-result-'+(state==='unknown'?'failed':state));
+    const word=document.createElement('strong');word.className='live-result-word';word.textContent=state;summary.append(word);
+    if(data.scenario==='S2'&&state==='blocked'){const refused=document.createElement('p');refused.textContent='Refused. No agent and no restore ran.';summary.append(refused)}
+    const operations=data.operations||{};const restore=Number(operations.restore_snapshot?.count||0);const orderCount=Number(operations.order_flow?.count||0);
+    if(data.scenario==='S3'&&restore===1&&orderCount===1){const exact=document.createElement('p');exact.textContent='1 restore · 1 order · nothing done twice';summary.append(exact)}
+    const checks=data.checks||{};const figures=document.createElement('div');figures.className='live-figures';
+    figure(figures,String(Number(checks.passed||0)),'checks passed');figure(figures,String(Number(data.agentCalls||0)),'agent calls');
+    figure(figures,'$'+Number(data.costUsd||0).toFixed(6),'cost');const elapsed=(data.workflow||[]).reduce((total,step)=>total+Number(step.ms||0),0);
+    figure(figures,(elapsed/1000).toFixed(1)+' s','working time');summary.append(figures);
+    if(data.reporterNote){const note=document.createElement('p');note.className='live-reporter-note';const label=document.createElement('strong');label.textContent='Reporter agent wrote';note.append(label,document.createTextNode(': '+data.reporterNote.replaceAll('**','')));summary.append(note)}
+    const link=document.createElement('a');link.href='/runs/'+encodeURIComponent(id);link.textContent='Open run';summary.append(link);result.replaceChildren(summary);
   }
   async function poll(id){const started=Date.now();let received=false;
     while(Date.now()-started<360000){let response;

@@ -13,6 +13,8 @@ import { startRun } from '../src/runner/run.ts';
 import { openJournal } from '../src/journal/journal.ts';
 import { startWebServer, type WebServer } from '../src/web/server.ts';
 import { JS } from '../src/web/assets.ts';
+import { DOCS_CSS } from '../src/web/views/docs.ts';
+import { renderMarkdown } from '../src/web/markdown.ts';
 import { sourceLabel } from '../src/web/source.ts';
 import { judgeView } from '../src/web/views/judge.ts';
 
@@ -54,6 +56,36 @@ async function request(path: string, init?: RequestInit): Promise<Response> { re
 function postHeaders(extra: Record<string, string> = {}): Record<string, string> {
   return { 'content-type': 'application/json', origin: origin(), ...extra };
 }
+
+test('docs use the shared heading slug, labeled narrow tables, and code-block header', async () => {
+  const response = await request('/docs/evidence');
+  const body = await response.text();
+  assert.match(body, /<p class="docs-eyebrow">Check<\/p>/);
+  assert.match(body, /<h2 id="what-is-in-a-bundle">What is in a bundle<\/h2>/);
+  assert.match(body, /href="#what-is-in-a-bundle"/);
+  assert.match(body, /docs-code-header"><span>sh<\/span><button[^>]*>Copy<\/button>/);
+  const rendered = renderMarkdown('| Name |  |\n|---|---|\n| one | value |');
+  assert.match(rendered, /<td data-label="Name">one<\/td>/);
+  assert.match(rendered, /<td data-label="">value<\/td>/);
+  assert.match(DOCS_CSS, /max-width:799px/);
+  assert.ok(DOCS_CSS.includes('td[data-label=""]::before{content:none}'));
+  assert.doesNotMatch(DOCS_CSS, /min-width:36rem/);
+});
+
+test('judge live cards describe S0, S2 and S3 and recorded S1 stays first', () => {
+  const html = judgeView([
+    { id: 'run-s0-12345678', scenario: 'S0', scenarioName: 'Clean', verdict: 'passed', checks: [], demonstrates: 'restore' },
+    { id: 'run-s1-12345678', scenario: 'S1', scenarioName: 'Repair', verdict: 'passed', checks: [], demonstrates: 'repair' },
+  ], undefined, true);
+  assert.match(html, /data-live-scenario="S0"/);
+  assert.ok(html.includes('Clean restore</h3><p>Real agents restore the backup, check the data and write the report.</p>'));
+  assert.ok(html.includes('Corrupt backup</h3><p>One byte is wrong. Watch it get refused before any agent runs.</p>'));
+  assert.ok(html.includes('Pull the plug</h3><p>We really kill the process mid-run. A new one finishes the job.</p>'));
+  assert.equal((html.match(/>Run it live<\/button>/g) ?? []).length, 3);
+  assert.equal((html.match(/data-live-scenario=/g) ?? []).length, 3);
+  assert.ok(html.indexOf('S1 · Repair') < html.indexOf('S0 · Clean'));
+  assert.ok(html.indexOf('Recorded reference runs') < html.indexOf('Fresh sandbox rehearsal'));
+});
 
 test('judge verification status is scoped to each recorded-run card', () => {
   const html = judgeView([{ id: 'run-12345678', scenario: 'S0', scenarioName: 'Reference', verdict: 'passed',
@@ -164,10 +196,10 @@ test('health check responds without evidence or journal access', async () => {
 test('all server-rendered routes have source labels, synthetic scope and security headers', async () => {
   const routes = [
     ['/', 'What happened on a real run'], ['/workspace', 'LIVE'], ['/runs', 'LOCAL DETERMINISTIC'],
-    [`/runs/${recordedRun}`, 'LOCAL DETERMINISTIC'], [`/runs/${recordedRun}/evidence`, 'LOCAL DETERMINISTIC'],
+    [`/runs/${recordedRun}`, 'LOCAL DETERMINISTIC'], [`/runs/${recordedRun}/evidence`, 'RECORDED'],
     [`/reports/${recordedRun}`, 'LOCAL DETERMINISTIC'], ['/reports/shift/shift-01', 'RECORDED REPLAY'],
-    ['/judge', 'LOCAL DETERMINISTIC TEST'], ['/docs', 'LOCAL DETERMINISTIC TEST'],
-    ...['overview', 'quickstart', 'architecture', 'scenarios', 'safety', 'evidence', 'limits', 'reference'].map((name) => [`/docs/${name}`, 'LOCAL DETERMINISTIC TEST']),
+    ['/judge', 'LOCAL DETERMINISTIC TEST'], ['/docs', 'Start'],
+    ...['overview', 'quickstart', 'architecture', 'scenarios', 'safety', 'evidence', 'limits', 'reference'].map((name) => [`/docs/${name}`, ['overview', 'quickstart'].includes(name) ? 'Start' : ['architecture', 'scenarios', 'safety'].includes(name) ? 'Understand' : 'Check']),
   ];
   for (const [path, label] of routes) {
     const response = await request(path);
@@ -176,7 +208,12 @@ test('all server-rendered routes have source labels, synthetic scope and securit
     assert.match(body, new RegExp(label));
     assert.match(body, /Synthetic/);
     assert.match(body, /Skip to content/);
-    if (path.startsWith('/docs')) assert.match(body, /aria-current="page"/);
+    if (path.startsWith('/docs')) {
+      assert.match(body, /aria-current="page"/);
+      assert.match(body, /<a href="\/docs" aria-current="page">Docs<\/a>/);
+      assert.doesNotMatch(body, /LOCAL DETERMINISTIC TEST/);
+      assert.match(body, /<p class="docs-eyebrow">(?:Start|Understand|Check)<\/p>/);
+    }
     if (['/judge', '/workspace', `/runs/${recordedRun}`, `/runs/${recordedRun}/evidence`, `/reports/${recordedRun}`, '/reports/shift/shift-01'].includes(path)) {
       assert.doesNotMatch(body, /<pre\b[^>]*>\s*\{/);
     }
@@ -224,6 +261,8 @@ test('all server-rendered routes have source labels, synthetic scope and securit
   const runsBody = await (await request('/runs')).text();
   assert.match(runsBody, /Open shift report/);
   const judgeBody = await (await request('/judge')).text();
+  assert.match(judgeBody, /<h1>Judge it yourself<\/h1>/);
+  assert.match(judgeBody, /Real agents, real kill, no password\. Pick one\./);
   assert.match(judgeBody, /S0 · Baseline restore/);
   assert.match(judgeBody, /Demonstrates:/);
   assert.match(judgeBody, /\/evidence/);
@@ -361,6 +400,15 @@ test('recorded bundle APIs verify evidence and provide sequenced events, reports
   const evidenceBody = await evidencePage.text();
   assert.match(evidenceBody, /Provenance and scope/);
   assert.match(evidenceBody, /Graph version/);
+  assert.match(evidenceBody, /<h1>Evidence<\/h1><span class="heading-aside">/);
+  assert.match(evidenceBody, /<span class="source">RECORDED<\/span>/);
+  assert.doesNotMatch(evidenceBody, /LIVE · this server journal/);
+  assert.equal((evidenceBody.match(/<th scope="row">/g) ?? []).length, 8);
+  assert.match(evidenceBody, /Checks<\/th><td>\d+ passed, \d+ failed, \d+ unknown<\/td>/);
+  assert.match(evidenceBody, /Finished<\/th><td>[^<]+ UTC<\/td>/);
+  assert.match(evidenceBody, /receipt-limitation/);
+  assert.match(evidenceBody, /All workload data and measurements are synthetic\./);
+  assert.doesNotMatch(evidenceBody, /Hashes prove integrity/);
   assert.match(evidenceBody, /Receipt/);
   assert.match(evidenceBody, /SHA-256/);
   assert.match(evidenceBody, /Download/);

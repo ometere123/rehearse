@@ -7,9 +7,12 @@ Draft text for the owner to check and paste. The owner submits; nothing here has
 | What | Where |
 |---|---|
 | Repository | <https://github.com/ometere123/rehearse> |
-| Live judge server | <https://rehearse-judge.onrender.com> (free hosting; allow a minute for a cold start) |
+| Run it live, no password | <https://rehearse-judge.onrender.com/judge> (free hosting; allow a minute for a cold start) |
+| Docs | <https://rehearse-judge.onrender.com/docs> |
 | SonarQube dashboard | <https://sonarcloud.io/dashboard?id=ometere123_rehearse> |
-| Demo video (2 min 11 s) | [`runs/demo/demo.mp4`](../runs/demo/demo.mp4) |
+| Launch video with demo | [`docs/video/rehearse-launch.mp4`](video/rehearse-launch.mp4) |
+| 45-second cut for X | [`docs/video/rehearse-45s.mp4`](video/rehearse-45s.mp4) |
+| Earlier plain screen demo (2 min 11 s) | [`runs/demo/demo.mp4`](../runs/demo/demo.mp4) |
 | Unattended run | [`runs/night-shift-01`](../runs/night-shift-01) |
 | Pull-the-plug test | [`runs/pull-the-plug-02`](../runs/pull-the-plug-02) |
 | Tirion sessions and cost ledger | [`evidence/tirion`](../evidence/tirion) |
@@ -31,6 +34,15 @@ synthetic.
   backups were refused.
 - An independent audit found 0 repeated effects. The shift's own report says 9: that is a counting
   bug, explained in [`runs/night-shift-01/NOTES.md`](../runs/night-shift-01/NOTES.md). Say so if asked.
+
+## How a judge can try it
+
+1. Open the Judge page and press **S0**. Real agents restore, check and report in about 15 seconds.
+2. Press **S2**. The corrupt backup is refused; no agent runs.
+3. Press **S3**. The process is killed after the restore, and a new one finishes the run.
+4. S1, the Tirion repair, is recorded because the hosted server does not have Tirion.
+
+Limits: one run at a time, 25 a day, $0.01 a run, $0.05 a day and $0.25 in total.
 
 ## Feedback on the sponsor tools
 
@@ -63,6 +75,8 @@ Observations from building this project, for the feedback form.
 ## Owner checklist before the deadline (2026-12-23 18:29 UTC)
 
 - [ ] Read the official rules page once more for required posts, forms or repository actions.
-- [ ] Watch the demo video and add a voice-over if wanted (it has captions, no sound).
+- [ ] Watch both videos with sound. Upload them to wherever the entry form asks.
+- [ ] Keep the ElevenLabs credit (`elevenlabs.io`) in the post text: the voices were made on its free plan, which
+      asks for attribution and does not allow commercial use.
 - [ ] Submit the entry and the feedback form.
 - [ ] Open the live server once shortly before judging so it is awake.

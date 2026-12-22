@@ -11,5 +11,5 @@
 ## How it was built
 
 Tirion wrote and repaired most of the code from written briefs. Claude Code supervised: planning,
-briefs, review, verification and these docs. SonarQube Cloud checks the repository with the unchanged
+briefs, review, verification, small interface fixes and these docs. SonarQube Cloud checks the repository with the unchanged
 *Sonar way* gate. Tirion's redacted sessions and costs are in `evidence/tirion`.

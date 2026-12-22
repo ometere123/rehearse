@@ -10,18 +10,21 @@ or star anything on their behalf.
   AI co-author trailers or session links. The repo-local git config is already set.
 - Code changes go through Tirion: `node scripts/tirion-task.mjs docs/briefs/<brief>.md --model gpt-6-luna
   --label <name> --cap <usd>`. Its per-session cap is in `~/.tirion/config/user-settings.toml`.
-- Total model spend stays under $2.50. Never weaken the SonarQube gate, a test or an oracle.
+- Total model spend stays under $2.80 (the owner's ceiling since 2026-12-22). $0.25 of it is set aside for the public live button. Never weaken the SonarQube gate, a test or an oracle.
 - No automatic deploys on push.
 
-## Where things stand (2026-12-22, about 11:00 UTC)
+## Where things stand (2026-12-22)
 
-- Done: the 6.5 h night shift (`runs/night-shift-01`, audited, 0 duplicate effects), pull-the-plug,
-  the demo (`runs/demo/demo.mp4`), submission notes and the 48-row ledger.
-- CI and the unchanged *Sonar way* gate on `main`: check the latest run; fix with a Tirion brief.
-  `NODE_USE_ENV_PROXY=1 node scripts/sonar-issues.mjs out.md` lists the failing conditions.
-- Public judge server: Render service `rehearse-judge` (free, auto-deploy off),
+- Done: the 6.5 h night shift (`runs/night-shift-01`), pull-the-plug, the 48-row ledger, the docs site
+  (`docs/site/*.md`, served at `/docs`) and the public "Run it live" button for S0, S2 and S3.
+- Public site: Render service `rehearse-judge` (free, auto-deploy off),
   <https://rehearse-judge.onrender.com>. Redeploy by hand after a green gate.
+- The live button needs `OPENAI_API_KEY`, which the owner adds in Render. Its run and spend counters are
+  in the free Render Key Value `rehearse-live-quota`, reached through `REHEARSE_KV_URL`.
+- Videos: `docs/video`. The tooling that renders them is outside this repository.
+- Gate: `NODE_USE_ENV_PROXY=1 node scripts/sonar-issues.mjs out.md` lists failing conditions. Fix with a
+  Tirion brief.
 
 ## Left to do
 
-Only the owner's steps in the checklist in `docs/SUBMISSION.md`.
+The owner's checklist in `docs/SUBMISSION.md`.
