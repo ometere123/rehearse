@@ -84,7 +84,7 @@ function parseCommand(args: string[]): { command: string; positionals: string[];
     : position);
   if (values.port !== undefined) {
     const portText = String(values.port);
-    if (!/^\\d+$/.test(portText)) throw new UsageError('--port must be an integer from 0 to 65535');
+    if (!/^\d+$/.test(portText)) throw new UsageError('--port must be an integer from 0 to 65535');
     const port = Number(portText);
     if (!Number.isSafeInteger(port) || port < 0 || port > 65535) throw new UsageError('--port must be an integer from 0 to 65535');
     values.port = port;

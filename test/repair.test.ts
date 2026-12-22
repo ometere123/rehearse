@@ -6,7 +6,7 @@ import { afterEach, test } from 'node:test';
 import { BudgetMeter } from '../src/budget/meter.ts';
 import { sha256 } from '../src/domain/canonical.ts';
 import { openJournal } from '../src/journal/journal.ts';
-import { createTirionRepair } from '../src/repair/tirion.ts';
+import { createTirionRepair, redactedTail } from '../src/repair/tirion.ts';
 import { generateFixture } from '../src/reference/fixtures.ts';
 import { SCHEMA_V1, SCHEMA_V2 } from '../src/reference/schema.ts';
 
@@ -37,6 +37,11 @@ function fakeTirion(root: string, opts: { outOfScope?: boolean; delay?: boolean;
 }
 
 afterEach(async () => { for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true }); });
+
+test('Tirion output redaction masks API and GitHub token values', () => {
+  const clean = redactedTail('api=sk-fake123456789012 github=ghp_fake123456789012');
+  assert.equal(clean, 'api=[REDACTED] github=[REDACTED]');
+});
 
 test('Tirion accepts SQL text, parses full JSON stdout above 20 KB, and generates the actual schema contract', async () => {
   const ctx = await setup();

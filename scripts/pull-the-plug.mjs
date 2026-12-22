@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, existsSync } from 'node:fs';
+import { mkdtempSync, existsSync, readFileSync } from 'node:fs';
 import * as os from 'node:os';
 import { join, resolve } from 'node:path';
 import { setInterval, setTimeout, clearInterval, clearTimeout } from 'node:timers';
@@ -71,6 +71,13 @@ try {
     process.exitCode = Number(code) || 1;
   }
 } finally { ledger.close(); }
+const toolJournalPath = join(home, 'runs', runId, 'omega-tool-journal.json');
+const toolJournalRecords = readFileSync(toolJournalPath, 'utf8').trim().split('\n').filter(Boolean).map((line) => JSON.parse(line));
+const toolNodeRecords = toolJournalRecords.filter((record) => record.taskId === runId && record.stepKind === 'activity' &&
+  typeof record.metadata?.workflowNodeId === 'string');
+const journaledNodeIds = new Set(toolNodeRecords.map((record) => record.metadata.workflowNodeId));
+console.log('Omega tool-node records:', [...journaledNodeIds]);
+if (!['restore', 'start_service', 'order_flow'].every((nodeId) => journaledNodeIds.has(nodeId))) process.exitCode = 1;
 const bundle = join(home, 'bundle');
 const exported = await new Promise((resolveExit, reject) => {
   const proc = spawn(process.execPath, ['src/cli.ts', 'export', runId, '--out', bundle, '--home', home], { cwd: resolve('.'), env, stdio: 'inherit' });

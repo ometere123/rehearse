@@ -18,10 +18,12 @@ test('pull-the-plug resumes exactly one restore and order and verifies its bundl
     cwd: root, encoding: 'utf8', timeout: 380_000,
   });
   assert.equal(result.status, 0, result.stderr || result.stdout);
+  assert.doesNotMatch(result.stderr, /OMEGA_WORKFLOW_TOOL_JOURNAL_ABSENT/);
   const output = result.stdout;
   assert.match(output, /^KILLED pid=\d+ at=\d{4}-\d\d-\d\dT[^\n]+$/m);
   assert.match(output, /^RESUMED pid=\d+ at=\d{4}-\d\d-\d\dT[^\n]+$/m);
   assert.match(output, /Committed restore\/order counts: \[[\s\S]*\{ tool: 'restore_snapshot', committed: 1 \}[\s\S]*\]/);
   assert.match(output, /Committed restore\/order counts: \[[\s\S]*\{ tool: 'order_flow', committed: 1 \}[\s\S]*\]/);
+  assert.match(output, /Omega tool-node records:[\s\S]*'restore'[\s\S]*'start_service'[\s\S]*'order_flow'/);
   assert.match(output, /Evidence bundle: .*\/bundle/);
 });

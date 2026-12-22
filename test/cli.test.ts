@@ -3,7 +3,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { after, before, test } from 'node:test';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 
 let root = '';
 let home = '';
@@ -55,6 +56,40 @@ test('fixture, status, report, export, verify and version commands are usable', 
   assert.equal(missingResume.status, 4);
   assert.equal(cli(['--version']).status, 0);
   assert.equal(cli(['--help']).status, 0);
+});
+
+test('serve accepts port zero and rejects a non-numeric port', async () => {
+  const invalid = cli(['serve', '--port', 'abc', '--home', join(root, 'invalid-serve-home')]);
+  assert.equal(invalid.status, 2, invalid.stderr || invalid.stdout);
+
+  const server = spawn(process.execPath, ['src/cli.ts', 'serve', '--port', '0', '--home', join(root, 'serve-home')], {
+    cwd: resolve('.'), env: { ...process.env, REHEARSE_ALLOWED_ROOT: undefined },
+  });
+  let output = '';
+  server.stdout.setEncoding('utf8');
+  server.stdout.on('data', (chunk: string) => { output += chunk; });
+  const closed = once(server, 'close');
+  const ready = new Promise<void>((resolveReady, reject) => {
+    const timeout = setTimeout(() => reject(new Error(`serve did not start: ${output}`)), 5_000);
+    server.stdout.on('data', () => {
+      if (output.includes('web server listening at')) {
+        clearTimeout(timeout);
+        resolveReady();
+      }
+    });
+    server.once('error', (error) => { clearTimeout(timeout); reject(error); });
+    server.once('close', (code, signal) => {
+      clearTimeout(timeout);
+      if (!output.includes('web server listening at')) reject(new Error(`serve exited before starting (${code ?? signal}): ${output}`));
+    });
+  });
+  try {
+    await ready;
+    assert.match(output, /web server listening at .*:\d+/);
+  } finally {
+    if (server.exitCode === null && server.signalCode === null) server.kill('SIGTERM');
+    await closed;
+  }
 });
 
 test('confined path failures use the usage exit code 2', () => {

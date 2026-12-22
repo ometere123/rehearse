@@ -81,9 +81,10 @@ function taskText(checks: CheckResult[], recipeExecutionError?: string): string 
   return `Repair the migration in recipe.sql. Read SCHEMA.md for the source and target schema.\n\nExecution contract:\n${RECIPE_CONTRACT}\n\nConstraints:\n- Change only recipe.sql.\n- Use SQL statements permitted by the repository's recipe policy.\n- Preserve all source business data while migrating schema v1 to v2.\n- Convert money exactly to integer cents without changing historical values.\n- Do not assume or request expected counts, digests, or hidden ground truth.\n- Return a completed result only after validating your change.\n\nFailed check ids:\n${failures}\n${error}`;
 }
 
-function redactedTail(text: string): string {
-  const output = redactEnvironmentValues(text).replace(new RegExp('(sk-[A-Za-z0-9_-]{12,256}|gh[pousr]_[A-Za-z0-9_]{12,256}|github_pat_[A-Za-z0-9_]{12,256})', 'g'), '[REDACTED]');
-  return output.replace(/\\b(?:sk-[A-Za-z0-9_-]{12,256}|gh[pousr]_[A-Za-z0-9_]{12,256}|github_pat_[A-Za-z0-9_]{12,256})\\b/g, '[REDACTED]').slice(-4000);
+export function redactedTail(text: string): string {
+  return redactEnvironmentValues(text)
+    .replace(/\b(?:sk-[A-Za-z0-9_-]{12,256}|gh[pousr]_[A-Za-z0-9_]{12,256}|github_pat_[A-Za-z0-9_]{12,256})\b/g, '[REDACTED]')
+    .slice(-4000);
 }
 
 function parsedUsage(output: string): { sessionId?: string; outcome?: string; costUsd?: number } {

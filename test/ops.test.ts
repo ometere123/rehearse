@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { afterEach, test } from 'node:test';
 import { digestJson } from '../src/domain/canonical.ts';
 import { openJournal, operationId } from '../src/journal/journal.ts';
 import { runOperation } from '../src/ops/operation.ts';
+import { orderFlowOperation, startServiceOperation, type RecoveryToolContext } from '../src/ops/tools.ts';
+import { generateFixture } from '../src/reference/fixtures.ts';
 
 const folders: string[] = [];
 afterEach(() => { for (const path of folders.splice(0)) rmSync(path, { recursive: true, force: true }); });
@@ -28,6 +30,35 @@ test('runOperation writes intent and commits one effect; a committed replay does
     assert.equal(effects, 1);
     assert.equal(ctx.journal.listOperations(ctx.lease.runId)[0]?.disposition, 'executed');
   } finally { ctx.journal.close(); }
+});
+
+test('order flow restarts the process-local service after a committed start-service result is replayed', async () => {
+  const ctx = context();
+  let recovery: RecoveryToolContext | undefined;
+  try {
+    const fixture = generateFixture({ seed: 43, scenarioId: 'S3', dir: join(ctx.runDir, 'fixture'), referenceClock: '2025-02-01T12:00:00Z' });
+    const sandboxDir = join(ctx.runDir, 'sandbox');
+    mkdirSync(sandboxDir, { recursive: true });
+    copyFileSync(fixture.backupPath, join(sandboxDir, 'restored.db'));
+    recovery = {
+      ...ctx, scenarioId: fixture.spec.scenarioId, spec: fixture.spec, backupPath: fixture.backupPath,
+      sandboxDir, validatedPlan: ['start_service', 'order_flow'],
+    };
+
+    await startServiceOperation(recovery);
+    assert.ok(recovery.service);
+    await recovery.service.close();
+    recovery.service = undefined;
+
+    const result = await orderFlowOperation(recovery);
+    assert.equal(result.ok, true);
+    assert.deepEqual(ctx.journal.listOperations(ctx.lease.runId).map(({ tool, status }) => ({ tool, status })), [
+      { tool: 'start_service', status: 'committed' }, { tool: 'order_flow', status: 'committed' },
+    ]);
+  } finally {
+    await recovery?.service?.close();
+    ctx.journal.close();
+  }
 });
 
 test('pending effect is reconciled without executing it again', async () => {

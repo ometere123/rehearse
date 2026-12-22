@@ -152,7 +152,7 @@ async function executeRun(args: ExecuteArgs): Promise<RunResult> {
     const workflowDefinition = createRehearseWorkflow(ctx, crew);
     const app = createOmega({ providers: [provider], agents, tools: workflowDefinition.tools });
     const omegaJournal = new FileOmegaDurableTaskJournalStore(resolve(runDir, 'omega-tool-journal.json'));
-    const runner = new AgentWorkflowRunner({ runtime: app.runtime, agents, onEvent: async (event) => {
+    const runner = new AgentWorkflowRunner({ runtime: app.runtime, agents, journal: { store: omegaJournal, runId }, onEvent: async (event) => {
       if (event.kind === 'workflow.checkpointed' && event.checkpoint) {
         journal.saveCheckpoint(currentLease, { checkpointId: event.checkpoint.id, graphVersion: GRAPH_VERSION, data: event.checkpoint });
       }

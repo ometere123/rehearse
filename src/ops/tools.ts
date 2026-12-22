@@ -30,6 +30,12 @@ function authorize(ctx: RecoveryToolContext, name: Operation): void {
 
 function jsonObject(value: unknown): JsonObject { return JSON.parse(JSON.stringify(value)) as JsonObject; }
 
+async function ensureService(ctx: RecoveryToolContext): Promise<Awaited<ReturnType<typeof startService>>> {
+  const service = ctx.service ?? await startService(resolve(ctx.sandboxDir, 'restored.db'));
+  ctx.service = service;
+  return service;
+}
+
 export async function validateBackupOperation(ctx: RecoveryToolContext): Promise<JsonObject> {
   authorize(ctx, 'validate_backup');
   return jsonObject(await runOperation(ctx, 'validate_backup', {
@@ -88,18 +94,18 @@ export async function startServiceOperation(ctx: RecoveryToolContext): Promise<J
   ctx.oraclePath = oraclePath;
   const result = await runOperation(ctx, 'start_service', {
     execute: async () => {
-      ctx.service ??= await startService(resolve(ctx.sandboxDir, 'restored.db'));
-      return { url: ctx.service.url };
+      const service = await ensureService(ctx);
+      return { url: service.url };
     },
     reconcile: () => ({ state: 'not_done' }),
   });
-  ctx.service ??= await startService(resolve(ctx.sandboxDir, 'restored.db'));
+  await ensureService(ctx);
   return jsonObject(result);
 }
 
 export async function orderFlowOperation(ctx: RecoveryToolContext): Promise<JsonObject> {
   authorize(ctx, 'order_flow');
-  if (!ctx.service) await startServiceOperation(ctx);
+  await ensureService(ctx);
   return jsonObject(await runOperation(ctx, 'order_flow', {
     execute: async (operationId) => {
       const db = new DatabaseSync(resolve(ctx.sandboxDir, 'restored.db'), { readOnly: true });
