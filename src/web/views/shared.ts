@@ -50,7 +50,8 @@ export function page(title: string, source: string, content: string, script = fa
   const sourceBadge = source ? `<span class="source">${esc(source)}</span>` : '';
   const heading = isHome ? '' : `<div class="page-heading"><h1>${esc(title)}</h1>${sourceBadge}</div>`;
   const scripts = '<script src="/app.js" defer></script>' + (script
-    ? '<script src="/timeline.js" defer></script><script src="/preview.js" defer></script>' : '');
+    ? '<script src="/timeline.js" defer></script><script src="/preview.js" defer></script>' : '') +
+    (pathname === '/judge' ? '<script src="/live.js" defer></script>' : '');
   const footer = isHome
     ? '<footer class="home-footer muted"><span>Synthetic data only · built with Tirion and Omega · supervised by Claude Code</span><span><a href="https://github.com/ometere123/rehearse">GitHub repository</a><a href="https://sonarcloud.io/dashboard?id=ometere123_rehearse">SonarQube dashboard</a></span></footer>'
     : '<footer class="muted">REHEARSE · Synthetic data only · unknown evidence is not success</footer>';

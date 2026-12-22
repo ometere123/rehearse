@@ -23,7 +23,7 @@ test('budget estimates are priced and capped across the journal', () => {
     assert.equal(meter.estimate({ model: 'gpt-6-luna', inputTokens: 100, outputTokens: 10 }), 15);
     meter.ensureCanSpend({ model: 'gpt-6-luna', inputTokens: 1, outputTokens: 1 });
     store.recordSpend({ runId: 'budget-run', source: 'test', model: 'gpt-6-luna', inputTokens: 20, outputTokens: 0, costUsdMicros: 5 });
-    assert.throws(() => meter.ensureCanSpend({ model: 'gpt-6-luna', inputTokens: 20, outputTokens: 0 }), BudgetError);
+    assert.throws(() => meter.ensureCanSpend({ model: 'gpt-6-luna', inputTokens: 20, outputTokens: 0 }), /journal-wide model spend cap/);
     assert.throws(() => meter.estimate({ model: 'unknown-model', inputTokens: 1, outputTokens: 1 }), BudgetError);
   } finally { store.close(); }
 });

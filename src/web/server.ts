@@ -10,6 +10,10 @@ import { evidenceView } from './views/evidence.ts';
 import { reportView } from './views/report.ts';
 import { judgeView, type JudgeBundle } from './views/judge.ts';
 import { docsView } from './views/docs.ts';
+import { LIVE_JS } from './live-client.ts';
+import { executePublicLiveRun, publicLiveRunStatus, type LiveScenario } from './live.ts';
+import { killShiftChildren } from '../shift/shift.ts';
+import { DAILY_RUN_LIMIT, DAILY_SPEND_CAP_MICROS, LIFETIME_SPEND_CAP_MICROS, LIVE_RUN_CAP_MICROS, PublicQuota, QuotaRefusal, type QuotaStatus } from './quota.ts';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
@@ -38,7 +42,7 @@ const JS = `document.addEventListener('DOMContentLoaded',()=>{const status=docum
 const TIMELINE_JS = `document.addEventListener('DOMContentLoaded',()=>{const list=document.querySelector('[data-run-events][data-run-id]');if(!list)return;const id=list.dataset.runId;let after=Number(list.dataset.after||0);const states={ 'run.created':['planned','□'],'run.resumed':['resumed','↻'],'run.finished':['terminal','■'],'run.failed':['failed','×'],'workflow.step.failed':['failed','×'],'workflow.step.retrying':['retry','↻'],'workflow.step.started':['active','●'],'workflow.step.finished':['checkpointed','⬡']};async function poll(){try{const response=await fetch('/api/runs/'+encodeURIComponent(id)+'/events?after='+after);if(!response.ok)return;const data=await response.json();for(const event of data.events){after=event.seq;const item=document.createElement('li');const active=states[event.kind];const verifying=event.kind==='workflow.step.started'&&event.data.nodeId==='verify';const result=verifying?['verifying','◇']:active||[event.kind,'◇'];item.dataset.state=result[0];item.dataset.marker=result[1];const label=document.createElement('strong');label.textContent=result[0];item.append(label,document.createTextNode(' · '+event.kind+' · '+(event.data.actor||event.data.nodeId||'workflow')+' · '+event.ts));list.append(item)}list.dataset.after=String(after)}catch{}}void poll();window.setInterval(()=>void poll(),1000)});`;
 const PREVIEW_JS = `document.addEventListener('DOMContentLoaded',()=>{const form=document.querySelector('[data-live-form]');const preview=document.querySelector('[data-preview]');if(!form||!preview)return;let timer;async function update(){const values=new FormData(form);try{const response=await fetch('/api/preview',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({scenario:values.get('scenario'),seed:Number(values.get('seed')),rtoMs:Number(values.get('rtoMs')),rpoSeconds:Number(values.get('rpoSeconds'))})});const data=await response.json();preview.textContent=response.ok?JSON.stringify(data,null,2):'Preview unavailable: '+data.error}catch{preview.textContent='Preview unavailable; server validation failed.'}}form.addEventListener('input',()=>{window.clearTimeout(timer);timer=window.setTimeout(()=>void update(),250)});form.addEventListener('change',()=>void update())});`;
 
-export interface WebOptions { port?: number; host?: string; home?: string; evidence?: string; env?: NodeJS.ProcessEnv; public?: boolean }
+export interface WebOptions { port?: number; host?: string; home?: string; evidence?: string; env?: NodeJS.ProcessEnv; public?: boolean; localLiveTestMode?: boolean }
 export interface WebServer { server: Server; url: string; port: number; close(): Promise<void> }
 type Row = Record<string, string | number | null>;
 interface Bundle { path: string; manifest: Record<string, unknown>; verify: VerifyResult; report?: ReportDocument }
@@ -150,7 +154,14 @@ function sandboxRunCount(home: string): number | undefined {
     const rootStat = lstatSync(root);
     if (rootStat.isSymbolicLink() || !rootStat.isDirectory()) return undefined;
     let count = 0;
+    let liveIds = new Set<string>();
+    try {
+      const db = database(join(home, 'journal.db'));
+      try { liveIds = new Set((db.prepare("SELECT run_id FROM runs WHERE mode='live'").all() as { run_id: string }[]).map((row) => row.run_id)); }
+      finally { db.close(); }
+    } catch { /* A missing journal means no known live runs. */ }
     for (const name of readdirSync(root)) {
+      if (liveIds.has(name)) continue;
       if (!validRunId(name)) continue;
       const path = join(root, name);
       try {
@@ -398,8 +409,9 @@ function homePage(_home: string, evidence: string[]): string {
     { ...shiftFigures(shift), verifiedBundles: bundles.filter((bundle) => bundle.verify.ok).length }, shiftHref);
 }
 function budgetStatus(home: string, environment: NodeJS.ProcessEnv): string {
-  const configured = Number(environment.REHEARSE_BUDGET_USD);
-  if (!Number.isFinite(configured) || configured < 0) return 'Journal budget cap is not configured; spend/cap is unknown.';
+  const raw = environment.REHEARSE_BUDGET_USD;
+  const configured = raw === undefined ? 0.5 : Number(raw);
+  if (!Number.isFinite(configured) || configured < 0) return 'Journal budget cap is invalid; spend/cap is unknown.';
   try {
     const db = database(join(home, 'journal.db'));
     try {
@@ -571,7 +583,7 @@ function reportPage(home: string, evidence: string[], runId: string): string {
   const source = sourceLabel(live ? live.run.mode : bundleRun(findBundle(evidence, runId)!).mode);
   return reportView(report, source);
 }
-function judgePage(evidence: string[]): string {
+function judgePage(evidence: string[], liveAvailable = false, reason = 'Live runs are not switched on yet.', publicMode = false): string {
   const names: Record<string, string> = { S0: 'Baseline restore', S1: 'Schema migration', S2: 'Invalid backup', S3: 'Interrupted recovery' };
   const demonstrations: Record<string, string> = {
     S0: 'baseline restore and business checks',
@@ -587,7 +599,7 @@ function judgePage(evidence: string[]): string {
       demonstrates: demonstrations[scenario] ?? 'recorded synthetic reference evidence' }] : [];
   }).sort((a, b) => (a.scenario === 'S1' ? 0 : 1) - (b.scenario === 'S1' ? 0 : 1));
   const shift = findShiftDirectory(evidence);
-  return judgeView(bundles, shift ? `/reports/shift/${encodeURIComponent(shift.id)}` : undefined);
+  return judgeView(bundles, shift ? `/reports/shift/${encodeURIComponent(shift.id)}` : undefined, liveAvailable, reason, publicMode);
 }
 function validateRunRequest(value: unknown, liveOnly = false): RunRequest {
   const record = asRecord(value);
@@ -682,6 +694,12 @@ function artifactPath(bundle: Bundle, name: string): string | undefined {
   return paths.get(name);
 }
 function isReadRequest(request: IncomingMessage): boolean { return request.method === 'GET' || request.method === 'HEAD'; }
+function quotaCapReason(usage: QuotaStatus): string | undefined {
+  if (usage.runsToday >= DAILY_RUN_LIMIT) return 'The 25-run daily cap has been reached; it resets at 00:00 UTC.';
+  if (Math.round(usage.spendTodayUsd * 1_000_000) + LIVE_RUN_CAP_MICROS > DAILY_SPEND_CAP_MICROS) return 'The $0.05 daily spend cap would be exceeded; it resets at 00:00 UTC.';
+  if (Math.round(usage.lifetimeUsedUsd * 1_000_000) + LIVE_RUN_CAP_MICROS > LIFETIME_SPEND_CAP_MICROS) return 'The $0.25 lifetime spend cap would be exceeded; it does not reset.';
+  return undefined;
+}
 
 export async function startWebServer(options: WebOptions = {}): Promise<WebServer> {
   const environment = options.env ?? process.env;
@@ -697,6 +715,12 @@ export async function startWebServer(options: WebOptions = {}): Promise<WebServe
     ];
   const concurrency = new Set<string>();
   const launchFailures = new Set<string>();
+  const liveRunEnded = new Set<string>();
+  const liveScenarios = new Map<string, LiveScenario>();
+  let liveBusy = false;
+  let quota: PublicQuota | undefined;
+  let quotaUnavailable = false;
+  try { quota = new PublicQuota(home, environment); } catch { quotaUnavailable = true; }
   let lastJudgeRun = 0;
   const verifyRequestTimes: number[] = [];
   const server = createServer((request, response) => {
@@ -726,6 +750,7 @@ export async function startWebServer(options: WebOptions = {}): Promise<WebServe
     if (pathname === '/app.js' && isReadRequest(request)) { response.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' }); response.end(REDESIGNED_JS || JS); return; }
     if (pathname === '/timeline.js' && isReadRequest(request)) { response.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' }); response.end(REDESIGNED_TIMELINE_JS || TIMELINE_JS); return; }
     if (pathname === '/preview.js' && isReadRequest(request)) { response.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' }); response.end(REDESIGNED_PREVIEW_JS || PREVIEW_JS); return; }
+    if (pathname === '/live.js' && isReadRequest(request)) { response.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' }); response.end(LIVE_JS); return; }
     if (isReadRequest(request) && !readAuthorized(request, environment)) { html(response, 401, htmlError(401, 'Unauthorized', 'A valid unexpired read key is required.', pathname)); return; }
     if (method === 'POST') {
       if (!sameOrigin(request)) { errorJson(response, 403, 'Cross-origin request refused'); return; }
@@ -735,7 +760,15 @@ export async function startWebServer(options: WebOptions = {}): Promise<WebServe
     if (pathname === '/') { html(response, 200, homePage(home, evidence)); return; }
     if (pathname === '/workspace') { html(response, 200, workspacePage(home, environment, publicMode)); return; }
     if (pathname === '/runs') { html(response, 200, runsPage(home, evidence, url)); return; }
-    if (pathname === '/judge') { html(response, 200, judgePage(evidence)); return; }
+    if (pathname === '/judge') {
+      const switchedOn = options.localLiveTestMode === true || Boolean(environment.OPENAI_API_KEY);
+      let storeReady = Boolean(quota) && !quotaUnavailable;
+      let capReason: string | undefined;
+      if (quota) { try { capReason = quotaCapReason(await quota.status()); } catch { storeReady = false; } }
+      const available = switchedOn && storeReady && !capReason && !liveBusy;
+      const reason = !storeReady ? 'Live quota store is unavailable.' : !switchedOn ? 'Live runs are not switched on yet.' : capReason ?? (liveBusy ? 'A live run is already in progress. Try again in a minute.' : '');
+      html(response, 200, judgePage(evidence, available, reason, publicMode)); return;
+    }
     if (pathname === '/docs') { html(response, 200, docsView()); return; }
     if (pathname === '/reports/shift' || pathname.startsWith('/reports/shift/')) {
       const id = pathname.split('/')[3];
@@ -788,6 +821,36 @@ export async function startWebServer(options: WebOptions = {}): Promise<WebServe
     const supplied = bearer(request);
     const configuredReadKey = environment.REHEARSE_READ_KEY;
     const fromReadKey = Boolean(configuredReadKey && supplied && readKeyParts(configuredReadKey).valid && readKeyParts(supplied).valid && matchesSecret(readKeyParts(supplied).secret, readKeyParts(configuredReadKey).secret));
+    if (pathname === '/api/judge/live') {
+      if (liveBusy) { errorJson(response, 429, 'A live run is already in progress. Try again in a minute.'); return; }
+      liveBusy = true;
+      let accepted = false;
+      try {
+        let payload: unknown;
+        try { payload = await readBody(request); } catch (error) { errorJson(response, 400, error instanceof Error ? error.message : 'Invalid live request'); return; }
+        const record = asRecord(payload);
+        if (!record || Object.keys(record).length !== 1 || !['S0', 'S2', 'S3'].includes(String(record.scenario))) { errorJson(response, 400, 'Body must contain only scenario S0, S2 or S3'); return; }
+        if (!quota || quotaUnavailable) { errorJson(response, 503, 'Live quota store is unavailable.'); return; }
+        if (!options.localLiveTestMode && !environment.OPENAI_API_KEY) { errorJson(response, 503, 'Live runs are not switched on yet'); return; }
+        let quotaDay: string;
+        try { quotaDay = await quota.reserve(); }
+        catch (error) {
+          if (error instanceof QuotaRefusal) { errorJson(response, 429, error.message); return; }
+          errorJson(response, 503, 'Live quota store is unavailable.'); return;
+        }
+        const scenario = record.scenario as LiveScenario;
+        const runId = randomUUID();
+        liveScenarios.set(runId, scenario);
+        sendJson(response, 202, { runId });
+        accepted = true;
+        void executePublicLiveRun({ home, scenario, runId, env: environment, localTestMode: options.localLiveTestMode, quota, quotaDay })
+          .catch(() => { launchFailures.add(runId); })
+          .finally(() => { liveRunEnded.add(runId); liveBusy = false; });
+      } finally {
+        if (!accepted) liveBusy = false;
+      }
+      return;
+    }
     if (pathname === '/api/preview') {
       let requestData: RunRequest;
       try { requestData = validateRunRequest(await readBody(request), true); }
@@ -824,13 +887,21 @@ export async function startWebServer(options: WebOptions = {}): Promise<WebServe
       return;
     }
     const judgeRun = pathname === '/api/judge/run';
+    if (publicMode && pathname === '/api/runs') { errorJson(response, 403, 'Custom run input is disabled in public mode'); return; }
     if (pathname !== '/api/runs' && !judgeRun) { errorJson(response, 404, 'Unknown endpoint'); return; }
     if (fromReadKey) { errorJson(response, 403, 'Read keys cannot write'); return; }
     const payload = await readBody(request);
+    if (publicMode && judgeRun) {
+      const preset = asRecord(payload);
+      if (!preset || Object.keys(preset).length !== 2 || !('scenario' in preset) || !('seed' in preset) || preset.seed !== 1 || !['S0', 'S2', 'S3'].includes(String(preset.scenario))) {
+        errorJson(response, 403, 'Only the fixed public judge rehearsals are available'); return;
+      }
+    }
     let runRequest: RunRequest;
     try { runRequest = validateRunRequest(payload, judgeRun); }
     catch (error) { errorJson(response, 400, error instanceof Error ? error.message : 'Invalid run request'); return; }
     if (judgeRun && runRequest.mode !== 'local') { errorJson(response, 403, 'Judge runs must be local deterministic tests'); return; }
+    if (publicMode && judgeRun && runRequest.scenario === 'S1') { errorJson(response, 403, 'S1 is recorded and not available for public runs'); return; }
     if (publicMode && runRequest.mode === 'live') { errorJson(response, 403, 'Live runs are disabled in public mode'); return; }
     if (runRequest.mode === 'live') {
       if (!operatorKey || !matchesSecret(supplied, operatorKey)) { errorJson(response, 401, 'Operator authorization required'); return; }
@@ -856,6 +927,28 @@ export async function startWebServer(options: WebOptions = {}): Promise<WebServe
     }).finally(() => { concurrency.delete(runId); });
   }
   async function handleApiGet(response: ServerResponse, url: URL, pathname: string): Promise<void> {
+    if (pathname === '/api/judge/live') {
+      let usage = { runsToday: 0, dailyRunLimit: 25, spendTodayUsd: 0, dailySpendUsd: 0.05, lifetimeUsedUsd: 0, lifetimeSpendCapUsd: 0.25 };
+      let storeReady = Boolean(quota) && !quotaUnavailable;
+      if (quota) { try { usage = await quota.status(); } catch { storeReady = false; } }
+      const capReason = storeReady ? quotaCapReason(usage) : undefined;
+      const switchedOn = options.localLiveTestMode === true || Boolean(environment.OPENAI_API_KEY);
+      const available = storeReady && switchedOn && !capReason && !liveBusy;
+      const reason = !storeReady ? 'Live quota store is unavailable.' : !switchedOn ? 'Live runs are not switched on yet' : capReason ?? (liveBusy ? 'A live run is already in progress. Try again in a minute.' : null);
+      sendJson(response, 200, { available, reason, runsUsedToday: usage.runsToday, runsLimitToday: usage.dailyRunLimit,
+        spendTodayUsd: usage.spendTodayUsd, spendDailyCapUsd: usage.dailySpendUsd, spendLifetimeUsd: usage.lifetimeUsedUsd,
+        spendLifetimeCapUsd: usage.lifetimeSpendCapUsd, busy: liveBusy });
+      return;
+    }
+    const liveMatch = /^\/api\/judge\/live\/([0-9a-f-]{36})$/.exec(pathname);
+    if (liveMatch) {
+      const runId = liveMatch[1]!;
+      const scenario = liveScenarios.get(runId);
+      const ended = scenario ? { scenario, launchFailed: launchFailures.has(runId), processEnded: liveRunEnded.has(runId) } : undefined;
+      const status = publicLiveRunStatus(home, runId, ended);
+      if (!status) { errorJson(response, 404, 'Unknown live run id'); return; }
+      sendJson(response, 200, status); return;
+    }
     const match = /^\/api\/runs\/([a-z0-9-]{6,64})(?:\/(events|report|receipt))?$/.exec(pathname);
     if (!match) { errorJson(response, 404, 'Unknown endpoint'); return; }
     const runId = match[1]!; const endpoint = match[2];
@@ -899,6 +992,9 @@ export async function startWebServer(options: WebOptions = {}): Promise<WebServe
   const address = server.address();
   if (!address || typeof address === 'string') throw new Error('Unable to determine HTTP server address');
   const hostname = options.host && options.host !== '0.0.0.0' ? options.host : '127.0.0.1';
-  return { server, port: address.port, url: `http://${hostname}:${address.port}`, close: () => new Promise<void>((resolveClose, reject) => server.close((error) => error ? reject(error) : resolveClose())) };
+  return { server, port: address.port, url: `http://${hostname}:${address.port}`, close: () => {
+    killShiftChildren();
+    return new Promise<void>((resolveClose, reject) => server.close((error) => error ? reject(error) : resolveClose()));
+  } };
 }
 

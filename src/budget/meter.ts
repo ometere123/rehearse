@@ -24,8 +24,10 @@ function microCost(price: ModelPrice, estimate: TokenEstimate): number {
 export class BudgetMeter {
   readonly capUsdMicros: number;
   private readonly journal: Journal;
-  constructor(journal: Journal, options: { capUsd?: number; env?: NodeJS.ProcessEnv } = {}) {
+  private readonly runId?: string;
+  constructor(journal: Journal, options: { capUsd?: number; env?: NodeJS.ProcessEnv; runId?: string } = {}) {
     this.journal = journal;
+    this.runId = options.runId;
     const raw = options.env?.REHEARSE_BUDGET_USD ?? process.env.REHEARSE_BUDGET_USD;
     const capUsd = options.capUsd ?? (raw === undefined ? 0.5 : Number(raw));
     if (!Number.isFinite(capUsd) || capUsd < 0) throw new BudgetError('Budget cap must be a non-negative USD amount');
@@ -41,8 +43,11 @@ export class BudgetMeter {
   }
   ensureCanSpend(estimate: TokenEstimate): void {
     const estimatedCost = this.estimate(estimate);
-    if (this.journal.totalSpendUsdMicros() + estimatedCost > this.capUsdMicros) {
-      throw new BudgetError('The journal-wide model spend cap would be exceeded');
+    const runScoped = process.env.REHEARSE_BUDGET_SCOPE === 'run' && this.runId !== undefined;
+    const spent = runScoped
+      ? this.journal.totalSpendUsdMicros({ runId: this.runId }) : this.journal.totalSpendUsdMicros();
+    if (spent + estimatedCost > this.capUsdMicros) {
+      throw new BudgetError(`The ${runScoped ? 'run' : 'journal-wide'} model spend cap would be exceeded`);
     }
   }
   recordCost(runId: string, source: string, model: string, costUsdMicros: number): void {

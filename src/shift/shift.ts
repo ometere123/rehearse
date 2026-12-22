@@ -39,14 +39,15 @@ function publish(out: string, destination?: string): void {
     if (existsSync(source)) copyFileSync(source, join(destination, name));
   }
 }
-function childEnv(mode: string, fault: string | undefined, budgetUsd: number): NodeJS.ProcessEnv {
+export function childEnv(mode: string, fault: string | undefined, budgetUsd: number, runScoped = false, source: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   const keys = ['PATH', 'HOME', 'TMPDIR', 'HTTPS_PROXY', 'HTTP_PROXY', 'NO_PROXY', 'http_proxy', 'https_proxy', 'no_proxy',
     'SSL_CERT_FILE', 'NODE_EXTRA_CA_CERTS', 'JAVA_TOOL_OPTIONS', 'OPENAI_API_KEY', 'SONAR_TOKEN', 'SONAR_ORGANIZATION',
     'SONAR_PROJECT_KEY', 'SONAR_CANDIDATE_PROJECT_KEY', 'TIRION_BIN', 'REHEARSE_MODEL', 'REHEARSE_REPAIR_MODEL',
     'REHEARSE_REVISION', 'REHEARSE_ALLOWED_ROOT'];
   const env: NodeJS.ProcessEnv = { REHEARSE_BUDGET_USD: String(budgetUsd) };
-  for (const key of keys) if (process.env[key] !== undefined) env[key] = process.env[key];
+  for (const key of keys) if (source[key] !== undefined) env[key] = source[key];
   if (mode === 'live') env.NODE_USE_ENV_PROXY = '1';
+  if (runScoped) env.REHEARSE_BUDGET_SCOPE = 'run';
   if (fault) env.REHEARSE_FAULT = fault;
   return env;
 }
@@ -62,9 +63,15 @@ function childStartArguments(scenario: Scenario, seed: number, mode: 'local' | '
   return ['start', '--scenario', scenario, '--seed', String(seed), '--mode', mode, '--home', childHome, '--id', validatedRunId(runId), '--json'];
 }
 
-function spawnCli(args: string[], env: NodeJS.ProcessEnv, timeoutMs: number, stopAtMarker?: string): Promise<ChildResult> {
+const activeChildren = new Set<import('node:child_process').ChildProcess>();
+export function killShiftChildren(): void {
+  for (const child of activeChildren) child.kill('SIGKILL');
+}
+export function spawnCli(args: string[], env: NodeJS.ProcessEnv, timeoutMs: number, stopAtMarker?: string): Promise<ChildResult> {
   return new Promise((resolveChild) => {
     const child = spawn(process.execPath, ['src/cli.ts', ...args], { cwd: resolve('.'), env, stdio: ['ignore', 'pipe', 'pipe'] });
+    activeChildren.add(child);
+    child.once('close', () => activeChildren.delete(child));
     let stdout = ''; let stderr = ''; let killing = false; let startedAt: string | undefined;
     child.once('spawn', () => { startedAt = new Date().toISOString(); });
     child.stdout.setEncoding('utf8').on('data', (part: string) => { stdout += part; });
@@ -82,10 +89,10 @@ function spawnCli(args: string[], env: NodeJS.ProcessEnv, timeoutMs: number, sto
 function resultOf(child: ChildResult): { status: string; verdict?: string } | undefined {
   try { return JSON.parse(child.stdout.trim().split('\n').at(-1) ?? '') as { status: string; verdict?: string }; } catch { return undefined; }
 }
-async function resumeAfterLease(runId: string, home: string, mode: 'local' | 'live', budgetUsd: number): Promise<ChildResult> {
+export async function resumeAfterLease(runId: string, home: string, mode: 'local' | 'live', budgetUsd: number, source: NodeJS.ProcessEnv = process.env, runScoped = false, timeoutMs = 360_000): Promise<ChildResult> {
   const validatedId = validatedRunId(runId);
   const confinedHome = confinePath(home, 'shift child home');
-  const deadline = performance.now() + 360_000;
+  const deadline = performance.now() + timeoutMs;
   const journalPath = confinePath(join(confinedHome, 'journal.db'), 'journal database path');
   while (existsSync(journalPath) && performance.now() < deadline) {
     const db = new DatabaseSync(journalPath, { readOnly: true });
@@ -95,7 +102,7 @@ async function resumeAfterLease(runId: string, home: string, mode: 'local' | 'li
     if (!expiresAt || Date.parse(expiresAt) <= Date.now()) break;
     await delay(100);
   }
-  return spawnCli(['resume', validatedId, '--home', confinedHome, '--mode', mode, '--json'], childEnv(mode, undefined, budgetUsd), Math.max(1000, deadline - performance.now()));
+  return spawnCli(['resume', validatedId, '--home', confinedHome, '--mode', mode, '--json'], childEnv(mode, undefined, budgetUsd, runScoped, source), Math.max(1000, Math.min(timeoutMs, deadline - performance.now())));
 }
 export function countModelCalls(spend: { source: string; count: number }[]): number {
   return spend.filter((row) => row.source !== 'tirion').reduce((total, row) => total + row.count, 0);

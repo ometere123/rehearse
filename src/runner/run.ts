@@ -80,7 +80,7 @@ function limitProvider(provider: ModelProvider): ModelProvider {
 function providerFor(mode: 'local' | 'live', spec: RecoverySpec, journal: ReturnType<typeof openJournal>, runId: string, plannerOutput?: string): ModelProvider {
   if (mode === 'local') return limitProvider(localProvider(modelName(), spec, plannerOutput));
   const name = modelName().includes(':') ? modelName() : `openai:${modelName()}`;
-  return meterProvider(limitProvider(createProviderFromModel(name)), new BudgetMeter(journal), runId, 'live');
+  return meterProvider(limitProvider(createProviderFromModel(name)), new BudgetMeter(journal, { runId }), runId, 'live');
 }
 function finalStatus(output: unknown, success: boolean): { status: RunResult['status']; verdict: string } {
   if (output && typeof output === 'object' && 'status' in output) {
@@ -132,7 +132,7 @@ async function executeRun(args: ExecuteArgs): Promise<RunResult> {
     mkdirSync(tools.sandboxDir, { recursive: true });
     const runRecord = journal.getRun(runId);
     if (!runRecord) throw new BlockedError(`Run ${runId} is not in the journal`);
-    const liveRepair = mode === 'live' ? createTirionRepair({ budget: new BudgetMeter(journal), model: process.env.REHEARSE_REPAIR_MODEL ?? 'gpt-6-luna', tirionBin: process.env.TIRION_BIN }) : defaultRepairPort;
+    const liveRepair = mode === 'live' ? createTirionRepair({ budget: new BudgetMeter(journal, { runId }), model: process.env.REHEARSE_REPAIR_MODEL ?? 'gpt-6-luna', tirionBin: process.env.TIRION_BIN }) : defaultRepairPort;
     const liveQuality: QualityPort = mode === 'live' ? {
       ...createSonarQuality({ token: process.env.SONAR_TOKEN ?? '', projectKey: process.env.SONAR_PROJECT_KEY ?? 'ometere123_rehearse',
         organization: process.env.SONAR_ORGANIZATION ?? 'ometere123', scannerScript: resolve(sourceRoot, 'node_modules/@sonar/scan/bin/sonar-scanner.js') }),

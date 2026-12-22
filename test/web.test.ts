@@ -523,9 +523,9 @@ test('public mode rate-limits evidence work, cools down runs and caps retained s
   for (let index = 0; index < 50; index += 1) mkdirSync(join(runRoot, `sandbox-run-${String(index).padStart(2, '0')}`));
   const capped = await startWebServer({ port: 0, home: cappedHome, evidence, public: true, env: serverEnvironment });
   try {
-    const response = await fetch(`${capped.url}/api/runs`, {
+    const response = await fetch(`${capped.url}/api/judge/run`, {
       method: 'POST', headers: { 'content-type': 'application/json', origin: capped.url },
-      body: JSON.stringify({ mode: 'local', scenario: 'S0' }),
+      body: JSON.stringify({ scenario: 'S0', seed: 1 }),
     });
     assert.equal(response.status, 429);
   } finally { await capped.close(); }
@@ -535,8 +535,8 @@ test('public mode rate-limits evidence work, cools down runs and caps retained s
     const post = (path: string, body: object) => fetch(`${publicServer.url}${path}`, {
       method: 'POST', headers: { 'content-type': 'application/json', origin: publicServer.url }, body: JSON.stringify(body),
     });
-    assert.equal((await post('/api/runs', { mode: 'local', scenario: 'S0' })).status, 202);
-    assert.equal((await post('/api/runs', { mode: 'local', scenario: 'S0' })).status, 429);
+    assert.equal((await post('/api/judge/run', { scenario: 'S0', seed: 1 })).status, 202);
+    assert.equal((await post('/api/judge/run', { scenario: 'S0', seed: 1 })).status, 429);
     for (let count = 0; count < 30; count += 1) {
       assert.equal((await post('/api/judge/verify', { runId: recordedRun })).status, 200);
     }
@@ -570,18 +570,28 @@ test('public mode disables live and operator input while allowing a creatable ho
   try {
     const workspace = await fetch(`${publicServer.url}/workspace`);
     const body = await workspace.text();
-    assert.match(body, /can be created/);
+    assert.ok(body.includes('Live runs on this public site start from the <a href="/judge">Judge page</a>.'));
     assert.doesNotMatch(body, /name="operatorToken"/);
     const denied = await fetch(`${publicServer.url}/api/runs`, {
       method: 'POST', headers: { 'content-type': 'application/json', origin: publicServer.url },
       body: JSON.stringify({ mode: 'live', scenario: 'S0' }),
     });
     assert.equal(denied.status, 403);
-    const local = await fetch(`${publicServer.url}/api/runs`, {
+    const custom = await fetch(`${publicServer.url}/api/runs`, {
       method: 'POST', headers: { 'content-type': 'application/json', origin: publicServer.url },
       body: JSON.stringify({ mode: 'local', scenario: 'S0' }),
     });
-    assert.equal(local.status, 202);
+    assert.equal(custom.status, 403);
+    const closedS1 = await fetch(`${publicServer.url}/api/judge/run`, {
+      method: 'POST', headers: { 'content-type': 'application/json', origin: publicServer.url },
+      body: JSON.stringify({ scenario: 'S1', seed: 1 }),
+    });
+    assert.equal(closedS1.status, 403);
+    const judgeRun = await fetch(`${publicServer.url}/api/judge/run`, {
+      method: 'POST', headers: { 'content-type': 'application/json', origin: publicServer.url },
+      body: JSON.stringify({ scenario: 'S0', seed: 1 }),
+    });
+    assert.equal(judgeRun.status, 202);
     assert.equal(existsSync(fresh), true);
   } finally { await publicServer.close(); }
 });
