@@ -15,9 +15,9 @@ Status values: **PASS** (verified, evidence named), **PENDING** (in progress), *
 | R-08 | No production access | PASS | local SQLite and loopback only; `src/sandbox/paths.ts`; `reference.test.ts` "reject dangerous input" |
 | R-09 | Omega graph, distinct agents, structured handoffs | PASS | `src/crew/workflow.ts`, `src/crew/agents.ts`; `timeline.ndjson` in bundles |
 | R-10 | Plan validated; free text cannot authorize | PASS | `guards.test.ts` "planner output must pass the plan gate" |
-| R-11 | Checkpoint durable before the next step | PASS | `runs/pull-the-plug-01/console.log` (checkpoint present after SIGKILL) |
+| R-11 | Checkpoint durable before the next step | PASS | `runs/pull-the-plug-02/console.log` (checkpoint present after SIGKILL) |
 | R-12 | Operation journal with intent, outcome, deterministic id | PASS | `journal.test.ts`, `ops.test.ts` |
-| R-13 | New process loads the same run and checkpoint | PASS | `runs/pull-the-plug-01`; `pull-the-plug.test.ts` |
+| R-13 | New process loads the same run and checkpoint | PASS | `runs/pull-the-plug-02`; `pull-the-plug.test.ts` |
 | R-14 | Kill after effect, before checkpoint: reconciled | PASS | `crew.test.ts` "reconciling the same order exactly once"; night-shift cycle 7 |
 | R-15 | No repeated actions | PASS | `pull-the-plug.test.ts`; `scripts/audit-shift.mjs` recount |
 | R-16 | Lease fencing; concurrent resume rejected | PASS | `journal.test.ts` "fence stale writers"; `crew.test.ts` "live holder is rejected"; `journal-concurrency.test.ts` |
@@ -31,7 +31,7 @@ Status values: **PASS** (verified, evidence named), **PENDING** (in progress), *
 | R-24 | `main` passes the unchanged gate | PASS | CI "SonarQube quality gate" step; [dashboard](https://sonarcloud.io/dashboard?id=ometere123_rehearse) |
 | R-25 | Real six-hour unattended log with UTC and heartbeat | PASS | `runs/night-shift-01`: 23,399 consecutive seconds from 2026-12-22T04:03:45Z, one segment, heartbeat every 60 s |
 | R-26 | Scheduled scenarios with agent work, not sleep | PASS | 78 cycles (S0/S1/S3/S2 rotation), 454 model calls, 20 Tirion repair sessions; `runs/night-shift-01/NOTES.md` |
-| R-27 | Separate pull-the-plug restart | PASS | `runs/pull-the-plug-01` (live, SIGKILL, resume, bundle) |
+| R-27 | Separate pull-the-plug restart | PASS | `runs/pull-the-plug-02` (live, SIGKILL, resume, bundle) |
 | R-28 | Public repository without secrets; OSS license | PASS | this repository; `LICENSE` (MIT) |
 | R-29 | No credentials anywhere | PASS | export secret scan (`evidence.test.ts`); git history, compressed sessions and shift archive scanned after the shift: no hits |
 | R-30 | Home distinguishes live, replay, fixture | PASS | `web.test.ts` "source labels" |
@@ -60,7 +60,7 @@ Status values: **PASS** (verified, evidence named), **PENDING** (in progress), *
 |---|---|---|
 | A recipe can exit cleanly, serve health, and still corrupt money values | actual (synthetic data) | `live-s1-repair`: `data_digest` and `order_total_invariant` fail on the original recipe |
 | Tirion proposed the fix and SonarQube passed that exact change | actual | `live-s1-repair/patches/candidate.diff`, `quality.json` |
-| A killed run resumes without repeating an effect | actual | `runs/pull-the-plug-01` |
+| A killed run resumes without repeating an effect | actual | `runs/pull-the-plug-02` |
 | Public judge site runs rehearsals | fixture | local deterministic mode, scripted model, no paid calls |
 | Recorded bundles shown on the site | replay | verified from disk; not re-executed |
 | RTO and RPO | actual on synthetic fixtures | not a production benchmark |

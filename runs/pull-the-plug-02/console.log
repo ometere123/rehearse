@@ -1,0 +1,104 @@
+# pull-the-plug test, revision d7e279017fc54c2d3a9abd7a730c9850fbc7f9b9, started 2026-12-22T11:01:09Z, mode live
+(node:26650) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:26650) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(node:26659) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:26659) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+[2026-12-22T11:01:11.039Z] run.started {"graphVersion":"rehearse-graph-v1","groundTruthDigest":"sha256:867efc4bf9d0ccd8442f1ec0fb3918ecec27356178ccb47fd1da72efdf1e5dc3","mode":"live"}
+[2026-12-22T11:01:11.075Z] workflow.step.started {"actor":"workflow","attempt":1,"durationMs":0,"nodeId":"input"}
+[2026-12-22T11:01:11.090Z] workflow.step.finished {"actor":"workflow","attempt":1,"durationMs":16,"nodeId":"input"}
+[2026-12-22T11:01:11.091Z] node.result {"nodeId":"input","result":{"runId":"0b2d8e0e-1c1b-4e4c-b76e-5a5e478480d2","spec":{"allowedOperations":["validate_backup","restore_snapshot","start_service","order_flow","apply_recipe","cleanup"],"backupDigest":"sha256:4ec49e5823a84c8f2668028f4026c05d63ecf9d4e9fdb74895b4784be52d408d","deadlineMs":600000,"expected":{"dataDigest":"sha256:79b684c5d60c6ce7b6674d5bdebab2d34e0bbbe0e6566db0105e097397d46572","items":6,"latestOrderId":"order-0036","lines":36,"orders":36},"fixtureType":"synthetic-orders","maxAttempts":3,"objectives":{"rpoLimitSeconds":600,"rtoLimitMs":60000},"policyHash":"sha256:97440887999eb7517cb61851066b70d1541af99832c53bee358c723469c33b3f","referenceClock":"2025-02-01T12:00:00.000Z","scenarioId":"S3","schemaVersion":2,"serviceId":"reference-orders","serviceVersion":"2.0.0","snapshotId":"snap-1465a9849bf9ec0c","specVersion":1}}}
+[2026-12-22T11:01:11.101Z] workflow.step.started {"actor":"workflow","attempt":1,"durationMs":0,"nodeId":"validate"}
+[2026-12-22T11:01:11.125Z] workflow.step.finished {"actor":"workflow","attempt":1,"durationMs":23,"nodeId":"validate"}
+[2026-12-22T11:01:11.126Z] node.result {"nodeId":"validate","result":{"content":{"digest":"sha256:4ec49e5823a84c8f2668028f4026c05d63ecf9d4e9fdb74895b4784be52d408d","refused":false,"valid":true},"id":"tool_call_331fb595-fda0-4aa1-ae56-98a54c426a6f","metadata":{"annotations":{"idempotent":true},"durationMs":3},"name":"workflow_validate_backup","ok":true}}
+[2026-12-22T11:01:11.135Z] workflow.step.started {"actor":"planner","attempt":1,"durationMs":0,"nodeId":"planner"}
+[2026-12-22T11:01:12.458Z] workflow.step.finished {"actor":"planner","attempt":1,"durationMs":1323,"nodeId":"planner"}
+[2026-12-22T11:01:12.459Z] node.result {"nodeId":"planner","result":{"agentId":"planner","content":"{\"steps\":[\"validate_backup\",\"restore_snapshot\",\"start_service\",\"order_flow\"],\"rationale\":\"Follow the required operation order. Schema version 2 does not require apply_recipe, and cleanup is prohibited.\"}","id":"run_9deaae72-46f9-486f-a227-bec18e8273e3","learningItems":0,"memoriesWritten":0,"sessionId":"session_4dd8787f-3891-4ddf-a7cb-d87ca04e71d2","toolResults":[],"traceId":"trace_087629ee-6218-4b81-9157-b7620baa9491"}}
+[2026-12-22T11:01:12.466Z] workflow.step.started {"actor":"workflow","attempt":1,"durationMs":0,"nodeId":"plan_gate"}
+[2026-12-22T11:01:12.476Z] workflow.step.finished {"actor":"workflow","attempt":1,"durationMs":10,"nodeId":"plan_gate"}
+[2026-12-22T11:01:12.477Z] node.result {"nodeId":"plan_gate","result":{"content":{"needsRecipe":false,"steps":["validate_backup","restore_snapshot","start_service","order_flow"],"valid":true},"id":"tool_call_d3a17229-931e-43e5-bfa9-a66110a72c6d","metadata":{"annotations":{"idempotent":true},"durationMs":0},"name":"workflow_plan_gate","ok":true}}
+[2026-12-22T11:01:12.482Z] workflow.step.started {"actor":"recovery","attempt":1,"durationMs":0,"nodeId":"recovery"}
+KILLED pid=26659 at=2026-12-22T11:01:13.351Z
+Child ended code=null signal=SIGKILL
+Journal operations before resume: [
+  [Object: null prototype] {
+    tool: 'validate_backup',
+    status: 'committed',
+    disposition: 'executed'
+  },
+  [Object: null prototype] {
+    tool: 'restore_snapshot',
+    status: 'intent',
+    disposition: null
+  }
+]
+Latest checkpoint: [Object: null prototype] {
+  checkpoint_id: 'workflow_checkpoint_6bc4bc3f-e010-45fc-b627-40a9dd40d5ab',
+  seq: 4
+}
+RESUMED pid=26672 at=2026-12-22T11:01:13.383Z
+(node:26672) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:26672) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+{"runId":"0b2d8e0e-1c1b-4e4c-b76e-5a5e478480d2","runDir":"/tmp/rehearse-plug-3MoqLa/runs/0b2d8e0e-1c1b-4e4c-b76e-5a5e478480d2","status":"passed","verdict":"passed","output":{"status":"passed","verdict":"passed","actions":[],"checks":[{"artifactRefs":[],"checkId":"schema_version","expected":"2","observed":"2","oracleVersion":"1.0.0","outcome":"pass","units":""},{"artifactRefs":[],"checkId":"row_counts","expected":{"dataDigest":"sha256:79b684c5d60c6ce7b6674d5bdebab2d34e0bbbe0e6566db0105e097397d46572","items":6,"latestOrderId":"order-0036","lines":36,"orders":36},"observed":{"items":6,"lines":36,"orders":36},"oracleVersion":"1.0.0","outcome":"pass","units":""},{"artifactRefs":[],"checkId":"data_digest","expected":"sha256:79b684c5d60c6ce7b6674d5bdebab2d34e0bbbe0e6566db0105e097397d46572","observed":"sha256:79b684c5d60c6ce7b6674d5bdebab2d34e0bbbe0e6566db0105e097397d46572","oracleVersion":"1.0.0","outcome":"pass","units":""},{"artifactRefs":[],"checkId":"order_total_invariant","expected":true,"observed":true,"oracleVersion":"1.0.0","outcome":"pass","units":""},{"artifactRefs":[],"checkId":"inventory_invariant","expected":true,"observed":true,"oracleVersion":"1.0.0","outcome":"pass","units":""},{"artifactRefs":[],"checkId":"latest_order","expected":"order-0036","observed":"order-0036","oracleVersion":"1.0.0","outcome":"pass","units":""},{"artifactRefs":[],"checkId":"http_health","expected":200,"observed":200,"oracleVersion":"1.0.0","outcome":"pass","units":"status"},{"artifactRefs":[],"checkId":"order_flow_idempotent","expected":{"ordersAdded":1,"stockDecrement":1},"observed":{"ordersAdded":1,"stockDecrement":1},"oracleVersion":"1.0.0","outcome":"pass","units":""},{"artifactRefs":[],"checkId":"rpo","expected":600,"observed":240,"oracleVersion":"1.0.0","outcome":"pass","units":"seconds"},{"artifactRefs":[],"checkId":"rto","expected":60000,"observed":19848,"oracleVersion":"1.0.0","outcome":"pass","units":"ms"}]}}
+
+Operation ledger for 0b2d8e0e-1c1b-4e4c-b76e-5a5e478480d2: [
+  [Object: null prototype] {
+    tool: 'validate_backup',
+    status: 'committed',
+    disposition: 'executed',
+    outputs: '{"digest":"sha256:4ec49e5823a84c8f2668028f4026c05d63ecf9d4e9fdb74895b4784be52d408d","valid":true}'
+  },
+  [Object: null prototype] {
+    tool: 'restore_snapshot',
+    status: 'committed',
+    disposition: 'reconciled',
+    outputs: '{"digest":"sha256:4ec49e5823a84c8f2668028f4026c05d63ecf9d4e9fdb74895b4784be52d408d","path":"/tmp/rehearse-plug-3MoqLa/runs/0b2d8e0e-1c1b-4e4c-b76e-5a5e478480d2/sandbox/restored.db","reused":true}'
+  },
+  [Object: null prototype] {
+    tool: 'start_service',
+    status: 'committed',
+    disposition: 'executed',
+    outputs: '{"url":"http://127.0.0.1:33781"}'
+  },
+  [Object: null prototype] {
+    tool: 'order_flow',
+    status: 'committed',
+    disposition: 'executed',
+    outputs: '{"createdAt":"2026-12-22T11:01:29.081Z","customerRef":"synthetic-verification-customer","id":"order-4b10b08d-b7e3-4a01-ae16-31173422197d","ok":true,"reused":false,"status":"complete","totalCents":1999}'
+  }
+]
+Committed restore/order counts: [
+  [Object: null prototype] { tool: 'order_flow', committed: 1 },
+  [Object: null prototype] { tool: 'restore_snapshot', committed: 1 }
+]
+Omega tool-node records: [
+  'validate',
+  'plan_gate',
+  'restore',
+  'start_service',
+  'order_flow',
+  'verify',
+  'reporter_facts',
+  'finalize'
+]
+(node:26688) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+{
+  "exported": true,
+  "runId": "0b2d8e0e-1c1b-4e4c-b76e-5a5e478480d2",
+  "directory": "/tmp/rehearse-plug-3MoqLa/bundle"
+}
+(node:26688) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(node:26696) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+{
+  "ok": true,
+  "verdict": "passed",
+  "problems": []
+}
+(node:26696) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+Evidence bundle: /tmp/rehearse-plug-3MoqLa/bundle
+Run 0b2d8e0e-1c1b-4e4c-b76e-5a5e478480d2 resumed; journal stored at /tmp/rehearse-plug-3MoqLa
+exit=0 finished 2026-12-22T11:01:35Z

@@ -11,7 +11,7 @@ Draft text for the owner to check and paste. The owner submits; nothing here has
 | SonarQube dashboard | <https://sonarcloud.io/dashboard?id=ometere123_rehearse> |
 | Demo video (2 min 11 s) | [`runs/demo/demo.mp4`](../runs/demo/demo.mp4) |
 | Unattended run | [`runs/night-shift-01`](../runs/night-shift-01) |
-| Pull-the-plug test | [`runs/pull-the-plug-01`](../runs/pull-the-plug-01) |
+| Pull-the-plug test | [`runs/pull-the-plug-02`](../runs/pull-the-plug-02) |
 | Tirion sessions and cost ledger | [`evidence/tirion`](../evidence/tirion) |
 | 48 acceptance criteria | [`docs/ACCEPTANCE.md`](ACCEPTANCE.md) |
 

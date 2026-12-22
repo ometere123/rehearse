@@ -104,7 +104,7 @@ node scripts/pull-the-plug.mjs --mode local
 
 Kills the process with SIGKILL right after the restore effect and before its checkpoint, resumes in a
 new process, then exports and verifies the bundle. The recorded live run is in
-[`runs/pull-the-plug-01`](runs/pull-the-plug-01).
+[`runs/pull-the-plug-02`](runs/pull-the-plug-02).
 
 ## The unattended run
 

@@ -1,11 +1,12 @@
-# package smoke, revision 441786e3d00a904f2070d047df533e71eb972437, 2026-12-22T05:31:52Z
-build exit=0
-npm notice filename: rehearse-0.1.0.tgz
-npm notice package size: 99.4 kB
-npm notice total files: 95
-rehearse-0.1.0.tgz
-install exit=0
-version 0.1.0
-start passed 17fd40c8-3cf1-415c-8c26-8866eb1f6787
-export exit=0
-verify {"ok":true,"verdict":"passed","problems":[]}
+# package smoke test, revision d7e279017fc54c2d3a9abd7a730c9850fbc7f9b9, 2026-12-22T11:01:04Z
+{"runId":"11111111-1111-4111-8111-111111111111","runDir":"/tmp/claude-0/s/103911005383/scratchpad/pkg/home/runs/11111111-1111-4111-8111-111111111111","status":"passed","verdict":"passed","output":{"status":"passed","verdict":"passed","actions":[],"checks":[{"artifactRefs":[],"checkId":"schema_version","expected":"2","observed":"2","oracleVersion":"1.0.0","outcome":"pass","units":""},{"artifactRefs":[],"checkId":"row_counts","expected":{"dataDigest":"sha256:b9020f94c73cf37da639c24b113a522994783d22344d6ba799d094d426645ef1","items":6,"latestOrderId":"order-0036","lines":36,"orders":36},"observed":{"items":6,"lines":36,"orders":36},"oracleVersion":"1.0.0","outcome":"pass","units":""},{"artifactRefs":[],"checkId":"data_digest","expected":"sha256:b9020f94c73cf37da639c24b113a522994783d22344d6ba799d094d426645ef1","observed":"sha256:b9020f94c73cf37da639c24b113a522994783d22344d6ba799d094d426645ef1","oracleVersion":"1.0.0","outcome":"pass","units":""},{"artifactRefs":[],"checkId":"order_total_invariant","expected":true,"observed":true,"oracleVersion":"1.0.0","outcome":"pass","units":""},{"artifactRefs":[],"checkId":"inventory_invariant","expected":true,"observed":true,"oracleVersion":"1.0.0","outcome":"pass","units":""},{"artifactRefs":[],"checkId":"latest_order","expected":"order-0036","observed":"order-0036","oracleVersion":"1.0.0","outcome":"pass","units":""},{"artifactRefs":[],"checkId":"http_health","expected":200,"observed":200,"oracleVersion":"1.0.0","outcome":"pass","units":"status"},{"artifactRefs":[],"checkId":"order_flow_idempotent","expected":{"ordersAdded":1,"stockDecrement":1},"observed":{"ordersAdded":1,"stockDecrement":1},"oracleVersion":"1.0.0","outcome":"pass","units":""},{"artifactRefs":[],"checkId":"rpo","expected":600,"observed":240,"oracleVersion":"1.0.0","outcome":"pass","units":"seconds"},{"artifactRefs":[],"checkId":"rto","expected":60000,"observed":255,"oracleVersion":"1.0.0","outcome":"pass","units":"ms"}]}}
+{
+  "exported": true,
+  "runId": "11111111-1111-4111-8111-111111111111",
+  "directory": "/tmp/claude-0/s/103911005383/scratchpad/pkg/bundle"
+}
+{
+  "ok": true,
+  "verdict": "passed",
+  "problems": []
+}
