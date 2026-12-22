@@ -2,7 +2,7 @@ import { existsSync, lstatSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { confinePath } from '../sandbox/paths.ts';
-import { sourceLabel } from './source.ts';
+import { recordedSourceLabel, sourceLabel } from './source.ts';
 
 export interface HistoryRecord { id: string; status: string; scenario: string; source: string; updated: string; runId?: string }
 export function findBundleDirectories(root: string): string[] {
@@ -44,6 +44,6 @@ export function readHistory(home: string, bundles: Array<{ id: string; status: s
     }
   } catch { /* An unavailable journal contributes no rows; page reports empty state. */ }
   const ids = new Set(records.map((record) => record.id));
-  for (const bundle of bundles) if (!ids.has(bundle.id)) records.push({ ...bundle, source: sourceLabel(bundle.mode) });
+  for (const bundle of bundles) if (!ids.has(bundle.id)) records.push({ ...bundle, source: recordedSourceLabel(bundle.mode) });
   return records.sort((a, b) => b.updated.localeCompare(a.updated) || a.id.localeCompare(b.id));
 }

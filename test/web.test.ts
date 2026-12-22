@@ -96,6 +96,24 @@ test('judge verification status is scoped to each recorded-run card', () => {
   assert.match(html, /Fresh sandbox rehearsal[\s\S]*?role="status" aria-live="polite" data-live-status/);
 });
 
+test('a published live run is labelled as a recording and shows its real runtime', async () => {
+  const temp = mkdtempSync(join(tmpdir(), 'rehearse-recorded-label-'));
+  const recordings = await startWebServer({ port: 0, home: temp, evidence: join(process.cwd(), 'evidence/recorded') });
+  try {
+    const id = 'e0ad6810-5712-4c8e-8e25-258ab327a6f5';
+    for (const path of [`/runs?search=${id}`, `/runs/${id}`, `/reports/${id}`, `/api/runs/${id}/events`]) {
+      const body = await (await fetch(`${recordings.url}${path}`)).text();
+      assert.match(body, /RECORDED · live agents/, path);
+      assert.doesNotMatch(body.replace(/<option[^]*?<\/option>/g, ''), /LIVE · this server journal/, path);
+    }
+    const report = await (await fetch(`${recordings.url}/reports/${id}`)).text();
+    assert.match(report, /Runtime: 59\.7 s/);
+  } finally {
+    await recordings.close();
+    rmSync(temp, { recursive: true, force: true });
+  }
+});
+
 test('run source labels are determined only by the recorded mode', () => {
   assert.equal(sourceLabel('local-deterministic'), 'LOCAL DETERMINISTIC · sandbox fixture');
   assert.equal(sourceLabel('live'), 'LIVE · this server journal');
