@@ -15,6 +15,7 @@ import type { CheckResult } from './verify/oracle.ts';
 import { resolveInside } from './sandbox/paths.ts';
 import { runShift } from './shift/shift.ts';
 import { runBaseline } from './baseline/baseline.ts';
+import { startWebServer } from './web/server.ts';
 
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const defaultHome = resolve(packageRoot, '.rehearse');
@@ -33,6 +34,7 @@ Commands:
   verify <dir> [--run-id x]         Verify an evidence bundle offline
   shift --hours n --interval-min n --out dir [--mode live|local] [--id x]
   baseline --seeds n [--out dir]
+  serve [--port n] [--home dir]      Start the local web interface
   --help, --version
 `;
 
@@ -51,6 +53,9 @@ interface CliOptions {
   'interval-min'?: string;
   'publish-dir'?: string;
   seeds?: string;
+  port?: string | number;
+  host?: string;
+  evidence?: string;
 }
 
 function parseCommand(args: string[]): { command: string; positionals: string[]; values: CliOptions } {
@@ -63,9 +68,17 @@ function parseCommand(args: string[]): { command: string; positionals: string[];
       'run-id': { type: 'string' }, 'spec-hash': { type: 'string' }, revision: { type: 'string' },
       id: { type: 'string' }, hours: { type: 'string' }, 'interval-min': { type: 'string' },
       'publish-dir': { type: 'string' }, seeds: { type: 'string' },
+      port: { type: 'string' }, host: { type: 'string' }, evidence: { type: 'string' },
     },
   });
   const values = parsed.values as CliOptions;
+  if (values.port !== undefined) {
+    const portText = String(values.port);
+    if (!/^\\d+$/.test(portText)) throw new UsageError('--port must be an integer from 0 to 65535');
+    const port = Number(portText);
+    if (!Number.isSafeInteger(port) || port < 0 || port > 65535) throw new UsageError('--port must be an integer from 0 to 65535');
+    values.port = port;
+  }
   if (values.seed !== undefined && typeof values.seed === 'string') {
     if (!/^-?\d+$/.test(values.seed)) throw new UsageError('--seed must be an integer');
     const seed = Number(values.seed);
@@ -125,6 +138,14 @@ async function execute(command: string, positionals: string[], values: CliOption
   const home = resolve(values.home ?? defaultHome);
   if (command === '--help' || command === 'help' || !command) return { data: helpText, text: helpText, code: 0 };
   if (command === '--version' || command === 'version') return { data: version, text: version, code: 0 };
+  if (command === 'serve') {
+    if (positionals.length) throw new UsageError('serve does not accept positional arguments');
+    const web = await startWebServer({ port: typeof values.port === 'number' ? values.port : 3000, host: values.host, home, evidence: resolve(values.evidence ?? 'runs') });
+    console.log(`REHEARSE web server listening at ${web.url}`);
+    await new Promise<void>((resolveWait) => { process.once('SIGINT', resolveWait); process.once('SIGTERM', resolveWait); });
+    await web.close();
+    return { data: { url: web.url }, code: 0 };
+  }
   if (command === 'validate-spec') {
     const file = requireOne(positionals, 'validate-spec');
     const spec = validateSpec(JSON.parse(readFileSync(resolve(file), 'utf8')) as unknown);
