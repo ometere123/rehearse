@@ -7,7 +7,7 @@ import { findBundleDirectories, readHistory } from './data.ts';
 import { shiftView } from './views/shift.ts';
 import { evidenceView } from './views/evidence.ts';
 import { reportView } from './views/report.ts';
-import { judgeView } from './views/judge.ts';
+import { judgeView, type JudgeBundle } from './views/judge.ts';
 import { docsView } from './views/docs.ts';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -187,10 +187,36 @@ function findBundles(root: string): Bundle[] {
     return { path, manifest, verify: verifyBundle(path), ...(report ? { report } : {}) };
   });
 }
-function findBundle(root: string, runId: string): Bundle | undefined {
-  return findBundles(root).find((bundle) => bundle.manifest.runId === runId);
+function findAllBundles(roots: string[]): Bundle[] {
+  const seen = new Set<string>();
+  return roots.flatMap(findBundles).filter((bundle) => {
+    const id = String(bundle.manifest.runId ?? '');
+    if (!id || seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
 }
-function getReport(home: string, evidence: string, runId: string): ReportDocument | undefined {
+function findBundle(roots: string[], runId: string): Bundle | undefined {
+  return findAllBundles(roots).find((bundle) => bundle.manifest.runId === runId);
+}
+function findShiftDirectory(roots: string[], id?: string): { id: string; path: string } | undefined {
+  for (const root of roots) {
+    let names: string[];
+    try { names = readdirSync(root).sort((a, b) => a.localeCompare(b)); } catch { continue; }
+    for (const name of names) {
+      if (id && name !== id) continue;
+      const path = join(root, name);
+      try {
+        if (lstatSync(path).isSymbolicLink() || !lstatSync(path).isDirectory()) continue;
+        if (lstatSync(join(path, 'shift-summary.json')).isSymbolicLink() || !lstatSync(join(path, 'shift-summary.json')).isFile()) continue;
+        if (lstatSync(join(path, 'shift.ndjson')).isSymbolicLink() || !lstatSync(join(path, 'shift.ndjson')).isFile()) continue;
+        return { id: name, path };
+      } catch { continue; }
+    }
+  }
+  return undefined;
+}
+function getReport(home: string, evidence: string[], runId: string): ReportDocument | undefined {
   const facts = safeRunFacts(home, runId);
   if (facts) return facts.report;
   return findBundle(evidence, runId)?.report;
@@ -231,12 +257,21 @@ function duplicateEffects(bundle: Bundle): number | 'unknown' {
   return ['restore_snapshot', 'order_flow'].reduce((total, tool) =>
     total + Math.max(0, effects.filter((item) => item.tool === tool).length - 1), 0);
 }
-function homePage(_home: string, evidence: string): string {
-  const sample = findBundles(evidence).filter((bundle) => bundle.verify.ok && bundle.report)
-    .sort((a, b) => String(bundleRun(b).createdAt ?? '').localeCompare(String(bundleRun(a).createdAt ?? '')))[0];
+function homePage(_home: string, evidence: string[]): string {
+  const sample = findAllBundles(evidence).filter((bundle) => bundle.verify.ok && bundle.report)
+    .sort((a, b) => {
+      const scenarioA = String(bundleSpec(a).scenarioId ?? bundleRun(a).scenarioId ?? 'unknown');
+      const scenarioB = String(bundleSpec(b).scenarioId ?? bundleRun(b).scenarioId ?? 'unknown');
+      const priorityA = scenarioA === 'S1' && a.report?.candidateApproved ? 1 : 0;
+      const priorityB = scenarioB === 'S1' && b.report?.candidateApproved ? 1 : 0;
+      return priorityB - priorityA || String(bundleRun(b).createdAt ?? '').localeCompare(String(bundleRun(a).createdAt ?? ''));
+    })[0];
+  const shift = findShiftDirectory(evidence);
   return homeView(sample?.report ? { runId: String(sample.manifest.runId), verdict: sample.verify.verdict,
     checks: sample.report.checks, scenario: String(bundleSpec(sample).scenarioId ?? 'unknown'),
-    rto: sample.report.rto, rpo: sample.report.rpo, duplicateEffects: duplicateEffects(sample) } : undefined);
+    rto: sample.report.rto, rpo: sample.report.rpo, duplicateEffects: duplicateEffects(sample),
+    ...(shift ? { shiftHref: `/reports/shift/${encodeURIComponent(shift.id)}` } : {}) } : undefined,
+    shift ? `/reports/shift/${encodeURIComponent(shift.id)}` : undefined);
 }
 function budgetStatus(home: string, environment: NodeJS.ProcessEnv): string {
   const configured = Number(environment.REHEARSE_BUDGET_USD);
@@ -263,8 +298,8 @@ function bundleRun(bundle: Bundle): Record<string, unknown> {
 function bundleSpec(bundle: Bundle): Record<string, unknown> {
   return asRecord(parseJsonFile(join(bundle.path, 'spec.json'))?.spec) ?? {};
 }
-function runsPage(home: string, evidence: string, url: URL): string {
-  const bundles = findBundles(evidence);
+function runsPage(home: string, evidence: string[], url: URL): string {
+  const bundles = findAllBundles(evidence);
   const records = readHistory(home, bundles.map((bundle) => ({ id: String(bundle.manifest.runId ?? ''), status: bundle.verify.ok ? String(bundle.verify.verdict ?? 'passed') : 'failed', scenario: String(bundleSpec(bundle).scenarioId ?? bundleRun(bundle).scenarioId ?? 'unknown'), updated: String(bundleRun(bundle).createdAt ?? '') })));
   const params = url.searchParams;
   const search = (params.get('search') ?? '').slice(0, 128);
@@ -278,17 +313,53 @@ function runsPage(home: string, evidence: string, url: URL): string {
   const pages = Math.max(1, Math.ceil(total / 25));
   const currentPage = Math.min(pageNumber, pages);
   const rows = filtered.slice((currentPage - 1) * 25, currentPage * 25).map((record) => ({ ...record, updated: record.updated || 'unknown' }));
-  return runsView({ status, scenario, source, search, page: currentPage, pages, rows, total });
+  const shift = findShiftDirectory(evidence);
+  return runsView({ status, scenario, source, search, page: currentPage, pages, rows, total,
+    ...(shift ? { shiftHref: `/reports/shift/${encodeURIComponent(shift.id)}` } : {}) });
 }
 function statusForRun(status: string): string {
   return TERMINAL.has(status) ? status : 'running';
 }
-function runPage(home: string, evidence: string, runId: string): string | undefined {
+function candidateHeadline(scenario: string, report: ReportDocument | undefined, qualityFile: Record<string, unknown> | undefined, events: EventRecord[]): string | undefined {
+  if (scenario !== 'S1' || !report?.candidateState.includes('candidate')) return undefined;
+  const qualityEvent = events.findLast((event) => event.kind === 'node.result' && (event.data as { nodeId?: unknown }).nodeId === 'quality');
+  const replayEvent = events.findLast((event) => event.kind === 'node.result' && (event.data as { nodeId?: unknown }).nodeId === 'replay');
+  const qualityEventContent = asRecord((asRecord((qualityEvent?.data as { result?: unknown } | undefined)?.result))?.content);
+  const replayEventContent = asRecord((asRecord((replayEvent?.data as { result?: unknown } | undefined)?.result))?.content);
+  const quality = asRecord(qualityFile?.result) ?? qualityEventContent ?? {};
+  const replay = asRecord(qualityFile?.replay) ?? replayEventContent ?? {};
+  const replayChecks = Array.isArray(replay.checks) ? replay.checks.map(asRecord).filter((check): check is Record<string, unknown> => check !== undefined) : [];
+  const passed = replayChecks.filter((check) => check.outcome === 'pass').length;
+  const failedChecks = report.checks.filter((check) => check.outcome === 'fail').map((check) => check.checkId);
+  const original = failedChecks.length ? `The original recipe failed ${failedChecks.join(', ')}.` : 'The original recipe failed its business checks.';
+  const qualityState = String(quality.state ?? report.sonar.result ?? 'unknown');
+  const gate = qualityState === 'passed' ? 'the SonarQube gate' : `SonarQube gate (${qualityState})`;
+  return `${original} Tirion candidate passed ${passed}/${replayChecks.length} replay checks and ${gate}, pending human approval.`;
+}
+function runPage(home: string, evidence: string[], runId: string): string | undefined {
   const facts = safeRunFacts(home, runId);
   const bundle = facts ? undefined : findBundle(evidence, runId);
   if (!facts && !bundle) return undefined;
   const events = facts?.events ?? readBundleEvents(bundle!);
   const report = facts?.report ?? bundle?.report;
+  const qualityFile = bundle ? parseJsonFile(join(bundle.path, 'quality.json')) : undefined;
+  const checkpointSequences = new Map<string, string>();
+  const checkpointFile = bundle ? parseJsonFile(join(bundle.path, 'checkpoints.json')) : undefined;
+  const checkpointRows = Array.isArray(checkpointFile?.checkpoints) ? checkpointFile.checkpoints : facts?.checkpoints ?? [];
+  for (const checkpointValue of checkpointRows) {
+    const checkpoint = asRecord(checkpointValue);
+    const data = asRecord(checkpoint?.data);
+    const seq = checkpoint?.seq ?? data?.seq;
+    const completed = data?.completedNodeIds;
+    if (seq === undefined || !Array.isArray(completed)) continue;
+    for (const nodeId of completed) if (typeof nodeId === 'string' && !checkpointSequences.has(nodeId)) checkpointSequences.set(nodeId, String(seq));
+  }
+  for (const event of events) {
+    const data = asRecord(event.data) ?? {};
+    const nodeId = typeof data.nodeId === 'string' ? data.nodeId : undefined;
+    const seq = data.checkpointSeq ?? (event.kind === 'workflow.checkpointed' ? data.seq : undefined);
+    if (nodeId && seq !== undefined) checkpointSequences.set(nodeId, String(seq));
+  }
   const started = new Map<string, number>();
   const nodes: RunDetail['nodes'] = [];
   const seen = new Set<string>();
@@ -300,17 +371,19 @@ function runPage(home: string, evidence: string, runId: string): string | undefi
     if (event.kind !== 'node.result' && event.kind !== 'workflow.step.finished' && event.kind !== 'workflow.step.failed' && event.kind !== 'workflow.step.skipped' && event.kind !== 'workflow.checkpointed') continue;
     const result = asRecord(data.result);
     const status = event.kind === 'workflow.step.skipped' ? 'skipped' : String(data.status ?? result?.status ?? (event.kind.endsWith('failed') ? 'failed' : 'completed'));
-    const checkpointData = asRecord(data);
-    const checkpoint = event.kind === 'workflow.checkpointed' ? checkpointData?.seq ?? checkpointData?.checkpointSeq : undefined;
+    const checkpoint = checkpointSequences.get(nodeId);
     if (!seen.has(nodeId)) {
       seen.add(nodeId);
-      nodes.push({ name: nodeId.replace(/[._-]+/g, ' '), actor: String(data.actor ?? data.tool ?? 'workflow'), status, attempts: String(data.attempt ?? 1), duration: started.has(nodeId) ? `${Math.max(0, Date.parse(event.ts) - started.get(nodeId)!)} ms` : 'unknown', checkpoint: checkpoint !== undefined ? String(checkpoint) : 'not recorded' });
+      const resultContent = asRecord(result?.content);
+      const actor = data.actor ?? data.tool ?? result?.tool ?? result?.name ?? resultContent?.tool ?? resultContent?.name ?? 'workflow';
+      nodes.push({ name: nodeId.replace(/[._-]+/g, ' '), actor: String(actor), status, attempts: String(data.attempt ?? 1), duration: started.has(nodeId) ? `${Math.max(0, Date.parse(event.ts) - started.get(nodeId)!)} ms` : 'unknown', checkpoint: checkpoint !== undefined ? String(checkpoint) : 'not recorded' });
     }
   }
   const ops = facts?.operations ?? (bundle ? readBundleOperations(bundle) : []);
   const operations = operationLedger(ops);
   const stale = heartbeat(Boolean(facts && !TERMINAL.has(facts.run.status)), facts?.leaseExpiresAt);
-  const detail: RunDetail = { id: runId, source: facts ? 'LIVE · this server journal' : `RECORDED REPLAY · ${bundle!.verify.ok ? `verified · ${bundle!.verify.verdict}` : 'verification failed'}`, status: facts ? statusForRun(facts.run.status) : bundle!.verify.ok ? statusForRun(String(bundleRun(bundle!).status ?? 'unknown')) : 'failed', verdict: facts?.run.verdict ?? (bundle!.verify.ok ? bundle!.verify.verdict : 'evidence verification failed'), scenario: facts?.run.scenarioId ?? String(bundleSpec(bundle!).scenarioId ?? bundleRun(bundle!).scenarioId ?? 'unknown'), created: facts?.run.createdAt ?? String(bundleRun(bundle!).createdAt ?? 'unknown'), revision: facts?.run.revision ?? String(bundleRun(bundle!).revision ?? bundle!.manifest.revision ?? 'unknown'), stale, checks: report?.checks ?? [], nodes, operations, events: timeline(events, facts ? runId : undefined), live: Boolean(facts && !TERMINAL.has(facts.run.status)), report };
+  const detail: RunDetail = { id: runId, source: facts ? 'LIVE · this server journal' : `RECORDED REPLAY · ${bundle!.verify.ok ? `verified · ${bundle!.verify.verdict}` : 'verification failed'}`, status: facts ? statusForRun(facts.run.status) : bundle!.verify.ok ? statusForRun(String(bundleRun(bundle!).status ?? 'unknown')) : 'failed', verdict: facts?.run.verdict ?? (bundle!.verify.ok ? bundle!.verify.verdict : 'evidence verification failed'), scenario: facts?.run.scenarioId ?? String(bundleSpec(bundle!).scenarioId ?? bundleRun(bundle!).scenarioId ?? 'unknown'), created: facts?.run.createdAt ?? String(bundleRun(bundle!).createdAt ?? 'unknown'), revision: facts?.run.revision ?? String(bundleRun(bundle!).revision ?? bundle!.manifest.revision ?? 'unknown'), stale, checks: report?.checks ?? [], nodes, operations, events: timeline(events, facts ? runId : undefined), live: Boolean(facts && !TERMINAL.has(facts.run.status)), report,
+    headline: candidateHeadline(facts?.run.scenarioId ?? String(bundleSpec(bundle!).scenarioId ?? 'unknown'), report, qualityFile, events) };
   return runView(detail);
 }
 function readBundleEvents(bundle: Bundle): EventRecord[] {
@@ -328,7 +401,7 @@ function readBundleOperations(bundle: Bundle): OperationRecord[] {
     return readFileSync(path, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line) as OperationRecord);
   } catch { return []; }
 }
-function evidencePage(home: string, evidence: string, runId: string): string | undefined {
+function evidencePage(home: string, evidence: string[], runId: string): string | undefined {
   const facts = safeRunFacts(home, runId);
   const bundle = facts ? undefined : findBundle(evidence, runId);
   if (!facts && !bundle) return undefined;
@@ -347,15 +420,30 @@ function evidencePage(home: string, evidence: string, runId: string): string | u
     graphVersion: facts?.run.graphVersion, report: facts?.report ?? bundle?.report, checkpoints, quality,
     patch: patchPath ? readFileSync(patchPath, 'utf8') : undefined, downloads });
 }
-function reportPage(home: string, evidence: string, runId: string): string {
+function reportPage(home: string, evidence: string[], runId: string): string {
   const live = safeRunFacts(home, runId);
   const report = live?.report ?? findBundle(evidence, runId)?.report;
   if (!report) return htmlError(404, 'Report unavailable', 'Unknown run id or report unavailable.');
   const source = live ? 'LIVE · this server’s journal · synthetic' : 'RECORDED REPLAY · verify result shown on run page · synthetic';
   return reportView(report, source);
 }
-function judgePage(evidence: string): string {
-  return judgeView(findBundles(evidence).map((bundle) => String(bundle.manifest.runId ?? '')).filter(validRunId));
+function judgePage(evidence: string[]): string {
+  const names: Record<string, string> = { S0: 'Baseline restore', S1: 'Schema migration', S2: 'Invalid backup', S3: 'Interrupted recovery' };
+  const demonstrations: Record<string, string> = {
+    S0: 'baseline restore and business checks',
+    S1: 'original recipe defect, replayed Tirion candidate and quality gate',
+    S2: 'invalid backup refusal without unsafe side effects',
+    S3: 'interruption recovery and operation-ledger reconciliation',
+  };
+  const bundles: JudgeBundle[] = findAllBundles(evidence).flatMap((bundle) => {
+    const id = String(bundle.manifest.runId ?? '');
+    const scenario = String(bundleSpec(bundle).scenarioId ?? bundleRun(bundle).scenarioId ?? 'unknown');
+    return validRunId(id) ? [{ id, scenario, scenarioName: names[scenario] ?? 'Unknown scenario',
+      verdict: bundle.verify.verdict ?? 'unknown', checks: bundle.report?.checks ?? [],
+      demonstrates: demonstrations[scenario] ?? 'recorded synthetic reference evidence' }] : [];
+  }).sort((a, b) => (a.scenario === 'S1' ? 0 : 1) - (b.scenario === 'S1' ? 0 : 1));
+  const shift = findShiftDirectory(evidence);
+  return judgeView(bundles, shift ? `/reports/shift/${encodeURIComponent(shift.id)}` : undefined);
 }
 function validateRunRequest(value: unknown, liveOnly = false): RunRequest {
   const record = asRecord(value);
@@ -446,7 +534,12 @@ export async function startWebServer(options: WebOptions = {}): Promise<WebServe
   const environment = options.env ?? process.env;
   const publicMode = options.public === true || environment.REHEARSE_PUBLIC === '1';
   const home = confinePath(options.home ?? '.rehearse', 'home directory');
-  const evidence = confinePath(options.evidence ?? (existsSync('evidence/recorded') ? 'evidence/recorded' : 'runs'), 'evidence directory');
+  const evidence = options.evidence !== undefined
+    ? [confinePath(options.evidence, 'evidence directory')]
+    : [
+      ...(existsSync('evidence/recorded') ? [confinePath('evidence/recorded', 'recorded evidence directory')] : []),
+      confinePath('runs', 'runs evidence directory'),
+    ];
   const concurrency = new Set<string>();
   const launchFailures = new Set<string>();
   let lastJudgeRun = 0;
@@ -483,7 +576,8 @@ export async function startWebServer(options: WebOptions = {}): Promise<WebServe
     if (pathname === '/reports/shift' || pathname.startsWith('/reports/shift/')) {
       const id = pathname.split('/')[3];
       if (!id || !validRunId(id)) { html(response, 400, htmlError(400, 'Invalid report id', 'Run ids must match the documented format.')); return; }
-      const shift = shiftView(evidence, id);
+      const shiftDirectory = findShiftDirectory(evidence, id);
+      const shift = shiftDirectory ? shiftView(shiftDirectory.path, id) : undefined;
       if (!shift) { html(response, 404, htmlError(404, 'Shift unavailable', 'Shift evidence is missing or invalid.')); return; }
       html(response, 200, shift); return;
     }

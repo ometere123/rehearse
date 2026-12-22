@@ -20,13 +20,14 @@ function readRecord(path: string): RecordValue | undefined {
   try { return record(JSON.parse(readText(path) ?? '') as unknown); } catch { return undefined; }
 }
 
-export function shiftView(evidence: string, id: string): string | undefined {
-  const directory = join(evidence, id);
+export function shiftView(directory: string, id: string): string | undefined {
   try {
     const stat = lstatSync(directory);
     if (!stat.isDirectory() || stat.isSymbolicLink()) return undefined;
   } catch { return undefined; }
   const summary = readRecord(join(directory, 'shift-summary.json'));
+  const audit = readRecord(join(directory, 'audit.json'));
+  const notes = readText(join(directory, 'NOTES.md'));
   const text = readText(join(directory, 'shift.ndjson'));
   if (!summary || text === undefined) return undefined;
   let cycles: RecordValue[];
@@ -50,6 +51,8 @@ export function shiftView(evidence: string, id: string): string | undefined {
     ${esc(summary.duplicateCommittedEffects ?? 'unknown')} · interventions:
     ${esc(summary.humanInterventions ?? 'unknown')}</p></section>
     <section><h2>Cycles</h2>${table(['Cycle', 'Scenario', 'Run', 'Status', 'Checks', 'Duplicates'], rows)}</section>
+    ${audit ? `<section><h2>Independent audit totals</h2><pre>${esc(json(audit.totals ?? audit))}</pre></section>` : ''}
+    ${notes !== undefined ? `<section><h2>Supervisor notes</h2><pre>${esc(notes)}</pre></section>` : ''}
     <details><summary>Recorded shift summary</summary><pre>${esc(json(summary))}</pre></details>`;
   return page(`Shift report · ${id}`, 'RECORDED REPLAY · synthetic', content, false, `/reports/shift/${id}`);
 }

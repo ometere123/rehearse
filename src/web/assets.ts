@@ -9,7 +9,7 @@ export const CSS = `
     --accent:#8bbcff; --focus:#ffd08a; --pass:#69d394; --failed:#ff8d86; --blocked:#f2b15f; }
 }
 * { box-sizing:border-box; }
-body { margin:0; background:var(--bg); color:var(--ink); overflow-wrap:anywhere; }
+body { margin:0; background:var(--bg); color:var(--ink); }
 a { color:var(--accent); }
 a:focus,button:focus,input:focus,select:focus,summary:focus { outline:3px solid var(--focus); outline-offset:2px; }
 .skip { position:absolute; left:-10000px; }
@@ -40,6 +40,9 @@ p,li { max-width:78ch; }
 .status.blocked { color:var(--blocked); } .status.unknown,.status.skipped { color:var(--muted); }
 .status.running { color:var(--accent); }
 .timeline { list-style:none; padding:0; }
+.workflow-nodes { list-style:none; padding:0; }
+.workflow-nodes li { border:1px solid var(--line); padding:8px 12px; margin:8px 0; }
+.workflow-nodes li > span { display:block; }
 .timeline li { border-left:2px solid var(--line); margin:12px 0; padding:4px 12px; }
 label { display:block; margin:12px 0 4px; }
 input,select,button { font:inherit; padding:8px; border:1px solid var(--line); background:var(--panel); color:var(--ink); }
@@ -47,11 +50,11 @@ input,select { width:100%; } button { cursor:pointer; background:var(--accent); 
 button:disabled { opacity:.6; cursor:not-allowed; }
 pre { white-space:pre-wrap; overflow-wrap:anywhere; background:var(--bg); border:1px solid var(--line); padding:12px; }
 table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; }
-th,td { text-align:left; border-bottom:1px solid var(--line); padding:8px; overflow-wrap:anywhere; }
+th,td { text-align:left; border-bottom:1px solid var(--line); padding:8px; overflow-wrap:normal; }
+	.json-value { overflow-wrap:anywhere; word-break:normal; }
 th { color:var(--muted); text-transform:uppercase; font-size:12px; overflow-wrap:normal; white-space:nowrap; }
 @media (min-width:960px) { .home-grid { grid-template-columns:1fr 1fr; } }
 tbody tr:hover { background:var(--bg); }
-.diff span { display:block; }
 .diff-added { color:var(--pass); }
 .diff-removed { color:var(--failed); }
 .error { border-left:4px solid var(--failed); padding:8px 12px; }
@@ -74,6 +77,7 @@ tbody tr:hover { background:var(--bg); }
   thead { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); }
   tr { border:1px solid var(--line); margin:12px 0; padding:8px; }
   td { border:0; padding:4px; } td:before { content:attr(data-label) ': '; font-weight:700; }
+  .workflow-nodes li { padding:8px; }
 }
 `;
 

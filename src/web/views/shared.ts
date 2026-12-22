@@ -19,7 +19,7 @@ export function shortValue(value: unknown): string {
 
 export function tagStatus(value: unknown): string {
   const status = String(value ?? 'unknown').toLowerCase();
-  const aliases: Record<string, string> = { pass: 'passed', fail: 'failed', completed: 'passed' };
+  const aliases: Record<string, string> = { pass: 'passed', fail: 'failed', completed: 'passed', passed_with_candidate: 'passed' };
   const normalized = aliases[status] ?? status;
   const known = ['passed', 'failed', 'blocked', 'unknown', 'running', 'skipped'].includes(normalized)
     ? normalized : 'unknown';

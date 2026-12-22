@@ -7,7 +7,7 @@ function list(values: string[], empty: string): string {
 
 export function reportView(report: ReportDocument, source: string): string {
   const checks = report.checks.length ? table(['Check', 'Outcome', 'Expected', 'Observed'], report.checks.map((check) => [
-    esc(check.checkId), tagStatus(check.outcome), esc(json(check.expected)), esc(json(check.observed)),
+    esc(check.checkId), tagStatus(check.outcome), `<code class="json-value">${esc(json(check.expected))}</code>`, `<code class="json-value">${esc(json(check.observed))}</code>`,
   ])) : '<p class="error">Unknown: no checks recorded.</p>';
   const id = encodeURIComponent(report.runId);
   const body = `<section class="panel verdict"><h2>Outcome</h2><p>${esc(report.headline)}</p>
@@ -23,5 +23,7 @@ export function reportView(report: ReportDocument, source: string): string {
     <section><h2>Agent narrative (not an oracle)</h2><p>${esc(report.narrative)}</p></section>
     <section><h2>Limitations</h2>${list(report.limitations, 'No limitations recorded.')}</section>
     <p><a href="/reports/${id}.json">Download JSON</a> · <a href="/reports/${id}.md">Download Markdown</a></p>`;
-  return page(`Morning report · ${report.runId}`, source, body, false, `/reports/${report.runId}`);
+  const scenario = /scenario (S[0-3])/.exec(report.restored)?.[1] ?? 'S?';
+  const names: Record<string, string> = { S0: 'Baseline restore', S1: 'Schema migration', S2: 'Invalid backup', S3: 'Interrupted recovery' };
+  return page(`${scenario} · ${names[scenario] ?? 'Unknown scenario'} · ${report.runId.slice(0, 8)}`, source, body, false, `/reports/${report.runId}`);
 }

@@ -1,18 +1,35 @@
-import { esc, page } from './shared.ts';
+import type { CheckResult } from '../../verify/oracle.ts';
+import { esc, page, tagStatus } from './shared.ts';
 
-export function judgeView(runIds: string[]): string {
-  const recorded = runIds.length ? runIds.map((id) => {
-    const payload = esc(JSON.stringify({ runId: id }));
-    return `<section class="panel"><h3>Recorded run ${esc(id)}</h3>
-      <p><a href="/runs/${encodeURIComponent(id)}">Open recorded reference run</a></p>
+export interface JudgeBundle {
+  id: string;
+  scenario: string;
+  scenarioName: string;
+  verdict: string;
+  checks: CheckResult[];
+  demonstrates: string;
+}
+
+export function judgeView(bundles: JudgeBundle[], shiftHref?: string): string {
+  const recorded = bundles.length ? bundles.map((bundle) => {
+    const payload = esc(JSON.stringify({ runId: bundle.id }));
+    const passes = bundle.checks.filter((check) => check.outcome === 'pass').length;
+    const checkNames = bundle.checks.map((check) => `${check.checkId}: ${check.outcome}`).join(' · ');
+    return `<section class="panel"><h3>${esc(bundle.scenario)} · ${esc(bundle.scenarioName)}
+      <code>${esc(bundle.id.slice(0, 8))}</code></h3><p>Verdict: ${tagStatus(bundle.verdict)} ·
+      Checks: ${passes}/${bundle.checks.length}${checkNames ? ` · ${esc(checkNames)}` : ''}</p>
+      <p>Demonstrates: ${esc(bundle.demonstrates)}</p>
+      <p><a href="/runs/${encodeURIComponent(bundle.id)}">Run</a> ·
+      <a href="/runs/${encodeURIComponent(bundle.id)}/evidence">Evidence</a> ·
+      <a href="/reports/${encodeURIComponent(bundle.id)}">Report</a></p>
       <button data-action="verify" data-endpoint="/api/judge/verify" data-payload="${payload}">Verify this evidence</button>
-      <button data-action="verify" data-endpoint="/api/judge/tamper" data-payload="${payload}">
-        Tamper a copy and verify again</button></section>`;
+      <button data-action="verify" data-endpoint="/api/judge/tamper" data-payload="${payload}">Tamper a copy and verify again</button></section>`;
   }).join('') : '<p>No recorded reference run is available. No example has been fabricated.</p>';
   const buttons = ['S0', 'S1', 'S2', 'S3'].map((scenario) =>
     `<button data-action="run" data-endpoint="/api/judge/run"
       data-payload="${esc(JSON.stringify({ scenario, seed: 1 }))}">Run ${scenario} sandbox rehearsal</button>`).join('');
-  const content = `<section><h2>Recorded reference runs</h2>${recorded}</section>
+  const shift = shiftHref ? `<p><a href="${esc(shiftHref)}">Open shift report</a></p>` : '';
+  const content = `<section><h2>Recorded reference runs</h2>${recorded}</section>${shift}
     <section class="panel"><h2>Fresh sandbox rehearsal</h2>
     <p>Local deterministic fixtures only; no paid calls. Two concurrent runs maximum, five seconds between
     judge starts. Temporary inputs are removed. S3 interrupts a child after an effect and resumes it;

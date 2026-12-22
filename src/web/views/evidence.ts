@@ -62,7 +62,7 @@ export function evidenceView(data: EvidenceViewData): string {
     : '<p class="error">Unknown: no exported bundle has been verified.</p>';
   const checks = data.report?.checks ?? [];
   const checkTable = checks.length ? table(['Check', 'Outcome', 'Expected', 'Observed'], checks.map((check) => [
-    esc(check.checkId), tagStatus(check.outcome), esc(json(check.expected)), esc(json(check.observed)),
+    esc(check.checkId), tagStatus(check.outcome), `<code class="json-value">${esc(json(check.expected))}</code>`, `<code class="json-value">${esc(json(check.observed))}</code>`,
   ])) : '<p class="error">Unknown: no business checks recorded.</p>';
   const receipt = data.receipt ? `<pre>${esc(json(data.receipt))}</pre>` : '<p class="error">Receipt unavailable.</p>';
   const body = `<section><h2>Provenance and scope</h2>${verification}

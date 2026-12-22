@@ -31,6 +31,8 @@ before(async () => {
   mkdirSync(join(evidence, 'shift-01'));
   writeFileSync(join(evidence, 'shift-01', 'shift-summary.json'), JSON.stringify({ stopped: null, segments: 1 }));
   writeFileSync(join(evidence, 'shift-01', 'shift.ndjson'), '');
+  writeFileSync(join(evidence, 'shift-01', 'audit.json'), JSON.stringify({ totals: { cycles: 9, duplicateEffects: 0 } }));
+  writeFileSync(join(evidence, 'shift-01', 'NOTES.md'), 'Supervisor note <script>must stay text</script>');
   server = await startWebServer({ port: 0, home, evidence, env: serverEnvironment });
   base = server.url;
 });
@@ -67,7 +69,13 @@ function postHeaders(extra: Record<string, string> = {}): Record<string, string>
   }
   assert.equal(existsSync(join(home, 'journal.db')), false, 'GET page rendering must not create or mutate a missing journal');
   const shift = await request('/reports/shift/shift-01');
-  assert.match(await shift.text(), /In progress/);
+  const shiftBody = await shift.text();
+  assert.match(shiftBody, /In progress/);
+  assert.match(shiftBody, /Independent audit totals/);
+  assert.match(shiftBody, /duplicateEffects/);
+  assert.match(shiftBody, /Supervisor notes/);
+  assert.match(shiftBody, /&lt;script&gt;/);
+  assert.doesNotMatch(shiftBody, /<script>must stay text/);
   assert.equal((await request('/reports/shift/missing-id')).status, 404);
   const css = await request('/style.css');
   assert.equal(css.status, 200);
@@ -80,6 +88,16 @@ function postHeaders(extra: Record<string, string> = {}): Record<string, string>
   assert.match(homeBody, /Five-step method/);
   assert.match(homeBody, /exit 0/i);
   assert.match(homeBody, /<svg class="mark"/);
+  assert.match(homeBody, /Open shift report/);
+  const runsBody = await (await request('/runs')).text();
+  assert.match(runsBody, /Open shift report/);
+  const judgeBody = await (await request('/judge')).text();
+  assert.match(judgeBody, /S0 · Baseline restore/);
+  assert.match(judgeBody, /Demonstrates:/);
+  assert.match(judgeBody, /\/evidence/);
+  assert.match(judgeBody, /\/reports\//);
+  assert.match(judgeBody, /Tamper a copy and verify again/);
+  assert.match(judgeBody, /Open shift report/);
 });
 
 test('run history filters and searches live and recorded sources on the server', async () => {
@@ -95,10 +113,12 @@ test('run history filters and searches live and recorded sources on the server',
   const run = await request(`/runs/${recordedRun}`);
   const runBody = await run.text();
   assert.match(runBody, /S0 · Baseline restore/);
+  assert.match(runBody, /Checkpoint: [0-9]+/);
   assert.doesNotMatch(runBody, /Scenario unknown · created recorded/);
   assert.match(runBody, /Business checks/);
   assert.match(runBody, /Workflow/);
   assert.match(runBody, /Operations ledger/);
+  assert.match(runBody, /workflow_validate_backup/);
   assert.match(runBody, /Raw recorded events/);
   const noMatch = await request('/runs?search=not-a-run-id');
   assert.match(await noMatch.text(), /No matching records/);
@@ -162,6 +182,7 @@ test('recorded bundle APIs verify evidence and provide sequenced events, reports
   const reportPage = await request(`/reports/${recordedRun}`);
   const reportBody = await reportPage.text();
   assert.match(reportBody, /Recommended actions/);
+  assert.match(reportBody, new RegExp(`S0 · Baseline restore · ${recordedRun.slice(0, 8)}`));
   assert.match(reportBody, /Limitations/);
   assert.match(reportBody, /Agent narrative/);
   const reportJson = await request(`/reports/${recordedRun}.json`);
