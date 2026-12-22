@@ -1,6 +1,6 @@
 # Task 07 — web interface and HTTP API
 
-`rehearse serve [--port 4173] [--home dir] [--evidence dir]` — `node:http` only, server-rendered
+`rehearse serve [--port 3000] [--home dir] [--evidence dir]` (also `npm start`; default port 3000) — `node:http` only, server-rendered
 HTML with a tiny escaping template helper, one stylesheet, a few lines of progressive-enhancement
 JS (timeline polling). No framework, no external assets, no CDN.
 
