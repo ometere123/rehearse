@@ -31,7 +31,7 @@ export function timeline(events: EventRecord[], runId?: string): string {
 
 export function operationLedger(operations: OperationRecord[]): string {
   if (!operations.length) return '<p>No operation ledger entries are available; this is not evidence of zero operations.</p>';
-  return `<ol>${operations.map((item) => `<li>${esc(item.actor)} → ${esc(item.tool)} ·
+  return `<ol>${operations.map((item) => `<li data-operation-tool="${esc(item.tool)}" data-operation-status="${esc(item.status)}" data-operation-disposition="${esc(item.disposition ?? 'unknown')}">${esc(item.actor)} → ${esc(item.tool)} ·
     ${esc(item.disposition)} / ${esc(item.status)} · attempt ${esc(item.attempt)} · ${esc(item.logicalStepId)} ·
     ${esc(item.error ?? 'no error recorded')}</li>`).join('')}</ol>`;
 }

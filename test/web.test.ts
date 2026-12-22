@@ -4,10 +4,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
+import { runInNewContext } from 'node:vm';
 import { exportRun } from '../src/evidence/export.ts';
 import { generateFixture } from '../src/reference/fixtures.ts';
 import { startRun } from '../src/runner/run.ts';
 import { startWebServer, type WebServer } from '../src/web/server.ts';
+import { JS } from '../src/web/assets.ts';
+import { sourceLabel } from '../src/web/source.ts';
 
 let root = '';
 let home = '';
@@ -48,7 +51,66 @@ function postHeaders(extra: Record<string, string> = {}): Record<string, string>
   return { 'content-type': 'application/json', origin: origin(), ...extra };
 }
 
- test('health check responds without evidence or journal access', async () => {
+test('run source labels are determined only by the recorded mode', () => {
+  assert.equal(sourceLabel('local-deterministic'), 'LOCAL DETERMINISTIC · sandbox fixture');
+  assert.equal(sourceLabel('live'), 'LIVE · this server journal');
+  assert.equal(sourceLabel('unexpected'), 'UNKNOWN SOURCE');
+  assert.equal(sourceLabel(undefined), 'UNKNOWN SOURCE');
+});
+
+test('judge completion renders a run link and committed ledger counts with DOM APIs', async () => {
+  type MockElement = { href: string; textContent: string; dataset: Record<string, string>; children: MockElement[]; append(...children: MockElement[]): void };
+  type Listener = () => Promise<void> | void;
+  const status: MockElement = { href: '', textContent: '', dataset: {}, children: [], append(...children) { this.children.push(...children); } };
+  let ready: Listener | undefined;
+  let click: Listener | undefined;
+  const operations = [
+    { operationTool: 'restore_snapshot', operationStatus: 'committed', operationDisposition: 'executed' },
+    { operationTool: 'restore_snapshot', operationStatus: 'committed', operationDisposition: 'reconciled' },
+    { operationTool: 'order_flow', operationStatus: 'failed', operationDisposition: 'executed' },
+    { operationTool: 'order_flow', operationStatus: 'committed', operationDisposition: 'reconciled' },
+  ].map((dataset) => ({ dataset }));
+  const button = {
+    dataset: { action: 'run', endpoint: '/api/judge/run', payload: '{}' }, disabled: false,
+    addEventListener(name: string, listener: Listener) { if (name === 'click') click = listener; },
+  };
+  const document = {
+    addEventListener(name: string, listener: Listener) { if (name === 'DOMContentLoaded') ready = listener; },
+    querySelector(selector: string) { return selector === '[data-live-status]' ? status : null; },
+    querySelectorAll(selector: string) { return selector === '[data-action]' ? [button] : []; },
+    createElement(name: string): MockElement {
+      assert.ok(name === 'a' || name === 'p');
+      const element: MockElement = { href: '', textContent: '', dataset: {}, children: [], append(...children) { this.children.push(...children); } };
+      return element;
+    },
+  };
+  class FakeDOMParser {
+    parseFromString() { return { querySelectorAll: () => operations }; }
+  }
+  const fetchCalls: string[] = [];
+  const sandbox: Record<string, unknown> = {
+    document,
+    DOMParser: FakeDOMParser,
+    fetch: async (url: string) => {
+      fetchCalls.push(url);
+      if (url === '/api/judge/run') return { ok: true, json: async () => ({ runId: 'sandbox-run-01' }) };
+      if (url === '/api/runs/sandbox-run-01') return { ok: true, json: async () => ({ run: { status: 'passed' }, eventCount: 8 }) };
+      return { ok: true, text: async () => '<section><ol></ol></section>' };
+    },
+  };
+  runInNewContext(JS, sandbox);
+  assert.ok(ready);
+  ready();
+  assert.ok(click);
+  await click();
+  assert.deepEqual(fetchCalls, ['/api/judge/run', '/api/runs/sandbox-run-01', '/runs/sandbox-run-01']);
+  assert.equal(status.children[0]?.children[0]?.href, '/runs/sandbox-run-01');
+  assert.equal(status.children[0]?.children[0]?.textContent, 'Open completed run');
+  assert.equal(status.children[1]?.textContent,
+    'Committed restore_snapshot: 2 (executed 1, reconciled 1) · Committed order_flow: 1 (executed 0, reconciled 1)');
+});
+
+test('health check responds without evidence or journal access', async () => {
   const response = await request('/healthz');
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { ok: true });
@@ -56,9 +118,9 @@ function postHeaders(extra: Record<string, string> = {}): Record<string, string>
 
 test('all server-rendered routes have source labels, synthetic scope and security headers', async () => {
   const routes = [
-    ['/', 'verified recorded run'], ['/workspace', 'LIVE'], ['/runs', 'RECORDED REPLAY'],
-    [`/runs/${recordedRun}`, 'RECORDED REPLAY'], [`/runs/${recordedRun}/evidence`, 'RECORDED REPLAY'],
-    [`/reports/${recordedRun}`, 'RECORDED REPLAY'], ['/reports/shift/shift-01', 'RECORDED REPLAY'],
+    ['/', 'verified recorded run'], ['/workspace', 'LIVE'], ['/runs', 'LOCAL DETERMINISTIC'],
+    [`/runs/${recordedRun}`, 'LOCAL DETERMINISTIC'], [`/runs/${recordedRun}/evidence`, 'LOCAL DETERMINISTIC'],
+    [`/reports/${recordedRun}`, 'LOCAL DETERMINISTIC'], ['/reports/shift/shift-01', 'RECORDED REPLAY'],
     ['/judge', 'LOCAL DETERMINISTIC TEST'], ['/docs', 'LOCAL DETERMINISTIC TEST'],
   ];
   for (const [path, label] of routes) {
@@ -92,6 +154,7 @@ test('all server-rendered routes have source labels, synthetic scope and securit
   const homeResponse = await request('/');
   const homeBody = await homeResponse.text();
   assert.match(homeBody, /Five-step method/);
+  assert.match(homeBody, /LOCAL DETERMINISTIC · sandbox fixture/);
   assert.match(homeBody, /exit 0/i);
   assert.match(homeBody, /<svg class="mark"/);
   assert.match(homeBody, /Open shift report/);
@@ -104,6 +167,12 @@ test('all server-rendered routes have source labels, synthetic scope and securit
   assert.match(judgeBody, /\/reports\//);
   assert.match(judgeBody, /Tamper a copy and verify again/);
   assert.match(judgeBody, /Open shift report/);
+  const appScript = await request('/app.js');
+  const scriptBody = await appScript.text();
+  assert.match(scriptBody, /showSandboxResult/);
+  assert.match(scriptBody, /createElement\('a'\)/);
+  assert.match(scriptBody, /data-operation-tool/);
+  assert.doesNotMatch(scriptBody, /\.innerHTML\s*=/);
 });
 
 test('bundle verification cache invalidates on file changes and additions', async () => {
@@ -125,7 +194,7 @@ test('bundle verification cache invalidates on file changes and additions', asyn
 });
 
 test('run history filters and searches live and recorded sources on the server', async () => {
-  const response = await request(`/runs?source=${encodeURIComponent('RECORDED REPLAY')}&search=${recordedRun}&scenario=S0`);
+  const response = await request(`/runs?source=${encodeURIComponent('LOCAL DETERMINISTIC · sandbox fixture')}&search=${recordedRun}&scenario=S0`);
   assert.equal(response.status, 200);
   const body = await response.text();
   assert.match(body, /name="search"/);
@@ -133,7 +202,7 @@ test('run history filters and searches live and recorded sources on the server',
   assert.match(body, /name="scenario"/);
   assert.match(body, /name="source"/);
   assert.match(body, new RegExp(recordedRun));
-  assert.match(body, /RECORDED REPLAY/);
+  assert.match(body, /LOCAL DETERMINISTIC · sandbox fixture/);
   const run = await request(`/runs/${recordedRun}`);
   const runBody = await run.text();
   assert.match(runBody, /S0 · Baseline restore/);
@@ -163,7 +232,7 @@ test('nested cycle exports are discovered in run history', async () => {
   manifest.runId = nestedId;
   writeFileSync(manifestPath, JSON.stringify(manifest));
   try {
-    const response = await request(`/runs?search=${nestedId}&source=${encodeURIComponent('RECORDED REPLAY')}`);
+    const response = await request(`/runs?search=${nestedId}&source=${encodeURIComponent('LOCAL DETERMINISTIC · sandbox fixture')}`);
     assert.equal(response.status, 200);
     assert.match(await response.text(), new RegExp(nestedId));
   } finally {
@@ -195,7 +264,7 @@ test('recorded bundle APIs verify evidence and provide sequenced events, reports
   assert.equal(events.status, 200);
   const eventBody = await events.json() as { events: Array<{ seq: number }>; source: string };
   assert.ok(eventBody.events.length > 0);
-  assert.equal(eventBody.source, 'RECORDED REPLAY');
+  assert.equal(eventBody.source, 'LOCAL DETERMINISTIC · sandbox fixture');
   const report = await request(`/api/runs/${recordedRun}/report`);
   assert.equal(report.status, 200);
   assert.match(await report.text(), /runId/);
@@ -288,9 +357,38 @@ test('local API launches only bounded fixtures and publishes a readable journal 
     runResponse = await request(`/api/runs/${runId}`);
   }
   assert.equal(runResponse.status, 200);
-  const runData = await runResponse.json() as { run: { mode: string }; eventCount: number };
+  let runData = await runResponse.json() as { run: { mode: string; status: string }; eventCount: number };
+  for (let attempt = 0; !['passed', 'failed', 'blocked', 'unknown'].includes(runData.run.status) && attempt < 100; attempt += 1) {
+    await new Promise((resolveWait) => setTimeout(resolveWait, 100));
+    runResponse = await request(`/api/runs/${runId}`);
+    runData = await runResponse.json() as typeof runData;
+  }
   assert.equal(runData.run.mode, 'local-deterministic');
-  assert.ok(runData.eventCount >= 0);
+  assert.equal(runData.run.status, 'passed');
+  assert.ok(runData.eventCount > 0);
+  const runPage = await request(`/runs/${runId}`);
+  const runPageBody = await runPage.text();
+  assert.match(runPageBody, /LOCAL DETERMINISTIC · sandbox fixture/);
+  assert.match(runPageBody, /Checkpoint: [0-9]+/);
+  assert.doesNotMatch(runPageBody, /Checkpoint: not recorded/);
+  const events = await request(`/api/runs/${runId}/events`);
+  assert.equal((await events.json() as { source: string }).source, 'LOCAL DETERMINISTIC · sandbox fixture');
+  for (const [mode, label] of [
+    ['local-deterministic', 'LOCAL DETERMINISTIC · sandbox fixture'],
+    ['live', 'LIVE · this server journal'],
+    ['other', 'UNKNOWN SOURCE'],
+  ]) {
+    const db = new DatabaseSync(join(home, 'journal.db'));
+    try { db.prepare('UPDATE runs SET mode=? WHERE run_id=?').run(mode, runId); } finally { db.close(); }
+    assert.match(await (await request(`/runs/${runId}`)).text(), new RegExp(label));
+    assert.match(await (await request(`/reports/${runId}`)).text(), new RegExp(label));
+    assert.match(await (await request(`/runs/${runId}/evidence`)).text(), new RegExp(label));
+    assert.equal((await (await request(`/api/runs/${runId}/events`)).json() as { source: string }).source, label);
+    const filtered = await request(`/runs?source=${encodeURIComponent(label)}&search=${runId}`);
+    assert.match(await filtered.text(), new RegExp(runId));
+  }
+  const db = new DatabaseSync(join(home, 'journal.db'));
+  try { db.prepare("UPDATE runs SET mode='local-deterministic' WHERE run_id=?").run(runId); } finally { db.close(); }
   const bad = await request('/api/runs', { method: 'POST', headers: postHeaders(), body: JSON.stringify({ mode: 'local', scenario: 'S0', target: '/etc/passwd' }) });
   assert.equal(bad.status, 400);
 });
@@ -363,7 +461,10 @@ test('interrupted S3 judge run resumes and reconciles its operation ledger', { t
       assert.equal(resumed.count, 1);
     } finally { db.close(); }
     const page = await fetch(`${sandbox.url}/runs/${runId}`);
-    assert.match(await page.text(), /reconciled/);
+    const pageBody = await page.text();
+    assert.match(pageBody, /reconciled/);
+    assert.match(pageBody, /data-operation-tool="restore_snapshot" data-operation-status="committed" data-operation-disposition="reconciled"/);
+    assert.match(pageBody, /data-operation-tool="order_flow" data-operation-status="committed" data-operation-disposition="executed"/);
   } finally { await sandbox.close(); }
 });
 

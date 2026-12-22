@@ -108,6 +108,35 @@ document.addEventListener('DOMContentLoaded', () => {
       await new Promise(resolve => setTimeout(resolve, 1000));
     }
   }
+  async function showSandboxResult(id) {
+    if (!status) return;
+    const response = await fetch('/runs/' + encodeURIComponent(id));
+    if (!response.ok) throw new Error('Completed run page unavailable (' + response.status + ')');
+    const runPage = new DOMParser().parseFromString(await response.text(), 'text/html');
+    const counts = {
+      restore_snapshot: { executed: 0, reconciled: 0 },
+      order_flow: { executed: 0, reconciled: 0 },
+    };
+    Array.from(runPage.querySelectorAll('[data-operation-tool]')).forEach(operation => {
+      if (operation.dataset.operationStatus !== 'committed') return;
+      const tool = operation.dataset.operationTool;
+      const disposition = operation.dataset.operationDisposition;
+      if (counts[tool] && Object.hasOwn(counts[tool], disposition)) counts[tool][disposition] += 1;
+    });
+    const link = document.createElement('a');
+    link.href = '/runs/' + encodeURIComponent(id);
+    link.textContent = 'Open completed run';
+    const linkLine = document.createElement('p');
+    linkLine.append(link);
+    const ledgerLine = document.createElement('p');
+    ledgerLine.textContent = ['restore_snapshot', 'order_flow'].map(tool => {
+      const disposition = counts[tool];
+      const total = disposition.executed + disposition.reconciled;
+      return 'Committed ' + tool + ': ' + total + ' (executed ' + disposition.executed + ', reconciled ' + disposition.reconciled + ')';
+    }).join(' · ');
+    status.textContent = '';
+    status.append(linkLine, ledgerLine);
+  }
   if (form) {
     const token = form.querySelector('[name=operatorToken]');
     const button = form.querySelector('button');
@@ -138,6 +167,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (button.dataset.action === 'run') {
         if (status) status.textContent = 'Run accepted; starting sandbox rehearsal…';
         await watch(data.runId);
+        await showSandboxResult(data.runId);
       }
       else if (status) {
         const groups = ['Manifest and receipt identity', 'Artifact paths, sizes and hashes', 'Spec and canonical data',

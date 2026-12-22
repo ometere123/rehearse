@@ -3,14 +3,14 @@ import type { CheckResult } from '../../verify/oracle.ts';
 import type { ReportDocument } from '../../report/report.ts';
 
 export interface HomeSample {
-  runId: string; verdict: string; checks: CheckResult[]; scenario: string;
+  runId: string; verdict: string; checks: CheckResult[]; scenario: string; source: string;
   rto: ReportDocument['rto']; rpo: ReportDocument['rpo']; duplicateEffects: number | 'unknown'; shiftHref?: string;
 }
 export interface RunRow { id: string; status: string; scenario: string; source: string; updated: string }
 export interface RunFilter { status: string; scenario: string; source: string; search: string; page: number; pages: number; rows: RunRow[]; total: number; shiftHref?: string }
 
 export function homeView(sample?: HomeSample, shiftHref?: string): string {
-  const ledger = sample ? `<p>Scenario: ${esc(sample.scenario)} · Verdict: ${tagStatus(sample.verdict)}</p>
+  const ledger = sample ? `<p>Source: ${esc(sample.source)}</p><p>Scenario: ${esc(sample.scenario)} · Verdict: ${tagStatus(sample.verdict)}</p>
     <p>Checks: ${sample.checks.filter((check) => check.outcome === 'pass').length}/${sample.checks.length}</p>
     <p>Synthetic RTO: ${esc(sample.rto.value)} ${esc(sample.rto.units)} ·
     RPO: ${esc(sample.rpo.value)} ${esc(sample.rpo.units)}</p>
@@ -36,7 +36,7 @@ export function workspaceView(ready: boolean, reasons: string[], preview: string
 
 export function runsView(filter: RunFilter): string {
   const query = (key: string, value: string) => `${key}=${encodeURIComponent(value)}`;
-  const filterForm = `<form method="get" action="/runs" class="panel"><label for="search">Search by run id</label><input id="search" name="search" type="search" value="${esc(filter.search)}"><label for="status">Status</label><select id="status" name="status"><option value="">All statuses</option>${['passed','failed','blocked','unknown','running','recorded'].map((s) => `<option value="${s}"${filter.status === s ? ' selected' : ''}>${s}</option>`).join('')}</select><label for="scenario-filter">Scenario</label><select id="scenario-filter" name="scenario"><option value="">All scenarios</option>${['S0','S1','S2','S3'].map((s) => `<option${filter.scenario === s ? ' selected' : ''}>${s}</option>`).join('')}</select><label for="source">Source</label><select id="source" name="source"><option value="">All sources</option>${['LIVE','RECORDED REPLAY','LOCAL DETERMINISTIC'].map((s) => `<option${filter.source === s ? ' selected' : ''}>${s}</option>`).join('')}</select><button type="submit">Apply filters</button></form>`;
+  const filterForm = `<form method="get" action="/runs" class="panel"><label for="search">Search by run id</label><input id="search" name="search" type="search" value="${esc(filter.search)}"><label for="status">Status</label><select id="status" name="status"><option value="">All statuses</option>${['passed','failed','blocked','unknown','running','recorded'].map((s) => `<option value="${s}"${filter.status === s ? ' selected' : ''}>${s}</option>`).join('')}</select><label for="scenario-filter">Scenario</label><select id="scenario-filter" name="scenario"><option value="">All scenarios</option>${['S0','S1','S2','S3'].map((s) => `<option${filter.scenario === s ? ' selected' : ''}>${s}</option>`).join('')}</select><label for="source">Source</label><select id="source" name="source"><option value="">All sources</option>${['LOCAL DETERMINISTIC · sandbox fixture','LIVE · this server journal','UNKNOWN SOURCE'].map((s) => `<option value="${esc(s)}"${filter.source === s ? ' selected' : ''}>${esc(s)}</option>`).join('')}</select><button type="submit">Apply filters</button></form>`;
   const rows = filter.rows.map((run) => [`<a href="/runs/${encodeURIComponent(run.id)}">${esc(run.id)}</a>`, tagStatus(run.status), esc(run.scenario), esc(run.source), esc(run.updated)]);
   const pageLinks = `<p>Showing ${filter.rows.length ? (filter.page - 1) * 25 + 1 : 0}–${Math.min(filter.page * 25, filter.total)} of ${filter.total}</p><nav aria-label="Run history pages">${filter.page > 1 ? `<a href="/runs?${query('page', String(filter.page - 1))}&${query('search', filter.search)}&${query('status', filter.status)}&${query('scenario', filter.scenario)}&${query('source', filter.source)}">Previous</a>` : ''} ${filter.page < filter.pages ? `<a href="/runs?${query('page', String(filter.page + 1))}&${query('search', filter.search)}&${query('status', filter.status)}&${query('scenario', filter.scenario)}&${query('source', filter.source)}">Next</a>` : ''}</nav>`;
   return page('Run history', 'LIVE JOURNAL + RECORDED EVIDENCE', `${filterForm}${table(['Run id', 'Status', 'Scenario', 'Source', 'Updated'], rows)}${pageLinks}${filter.shiftHref ? `<p><a href="${esc(filter.shiftHref)}">Open shift report</a></p>` : ''}`, false, '/runs');

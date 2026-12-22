@@ -4,6 +4,7 @@ import { json, htmlError } from './views/shared.ts';
 import { timeline, operationLedger, heartbeat } from './views/run-extras.ts';
 import { homeView, workspaceView, runsView, runView, type RunDetail } from './views/pages.ts';
 import { findBundleDirectories, readHistory } from './data.ts';
+import { sourceLabel } from './source.ts';
 import { shiftView } from './views/shift.ts';
 import { evidenceView } from './views/evidence.ts';
 import { reportView } from './views/report.ts';
@@ -150,7 +151,9 @@ function getRunFacts(home: string, runId: string): RunFacts | undefined {
       disposition: String(item.disposition) as OperationRecord['disposition'], outputs: item.outputs === null ? null : JSON.parse(String(item.outputs)) as object,
       error: item.error === null ? null : String(item.error), leaseEpoch: Number(item.lease_epoch), createdAt: String(item.created_at), updatedAt: String(item.updated_at),
     }));
-    const checkpoints = db.prepare('SELECT checkpoint_id,seq,graph_version,hash,created_at FROM checkpoints WHERE run_id=? ORDER BY seq').all(runId) as Row[];
+    const checkpoints = (db.prepare('SELECT checkpoint_id,seq,graph_version,hash,data,created_at FROM checkpoints WHERE run_id=? ORDER BY seq').all(runId) as Row[]).map((item) => ({
+      ...item, seq: Number(item.seq), data: JSON.parse(String(item.data)) as unknown,
+    }));
     const spendRow = db.prepare('SELECT COALESCE(SUM(cost_usd_micros),0) AS total FROM spend WHERE run_id=?').get(runId) as Row | undefined;
     const spendUsdMicros = Number(spendRow?.total ?? 0);
     const lease = db.prepare('SELECT expires_at FROM leases WHERE run_id=?').get(runId) as Row | undefined;
@@ -291,7 +294,7 @@ function homePage(_home: string, evidence: string[]): string {
     })[0];
   const shift = findShiftDirectory(evidence);
   return homeView(sample?.report ? { runId: String(sample.manifest.runId), verdict: sample.verify.verdict,
-    checks: sample.report.checks, scenario: String(bundleSpec(sample).scenarioId ?? 'unknown'),
+    checks: sample.report.checks, scenario: String(bundleSpec(sample).scenarioId ?? 'unknown'), source: sourceLabel(bundleRun(sample).mode),
     rto: sample.report.rto, rpo: sample.report.rpo, duplicateEffects: duplicateEffects(sample),
     ...(shift ? { shiftHref: `/reports/shift/${encodeURIComponent(shift.id)}` } : {}) } : undefined,
     shift ? `/reports/shift/${encodeURIComponent(shift.id)}` : undefined);
@@ -323,7 +326,7 @@ function bundleSpec(bundle: Bundle): Record<string, unknown> {
 }
 function runsPage(home: string, evidence: string[], url: URL): string {
   const bundles = findAllBundles(evidence);
-  const records = readHistory(home, bundles.map((bundle) => ({ id: String(bundle.manifest.runId ?? ''), status: bundle.verify.ok ? String(bundle.verify.verdict ?? 'passed') : 'failed', scenario: String(bundleSpec(bundle).scenarioId ?? bundleRun(bundle).scenarioId ?? 'unknown'), updated: String(bundleRun(bundle).createdAt ?? '') })));
+  const records = readHistory(home, bundles.map((bundle) => ({ id: String(bundle.manifest.runId ?? ''), status: bundle.verify.ok ? String(bundle.verify.verdict ?? 'passed') : 'failed', scenario: String(bundleSpec(bundle).scenarioId ?? bundleRun(bundle).scenarioId ?? 'unknown'), updated: String(bundleRun(bundle).createdAt ?? ''), mode: bundleRun(bundle).mode })));
   const params = url.searchParams;
   const search = (params.get('search') ?? '').slice(0, 128);
   const status = params.get('status') ?? '';
@@ -405,7 +408,7 @@ function runPage(home: string, evidence: string[], runId: string): string | unde
   const ops = facts?.operations ?? (bundle ? readBundleOperations(bundle) : []);
   const operations = operationLedger(ops);
   const stale = heartbeat(Boolean(facts && !TERMINAL.has(facts.run.status)), facts?.leaseExpiresAt);
-  const detail: RunDetail = { id: runId, source: facts ? 'LIVE · this server journal' : `RECORDED REPLAY · ${bundle!.verify.ok ? `verified · ${bundle!.verify.verdict}` : 'verification failed'}`, status: facts ? statusForRun(facts.run.status) : bundle!.verify.ok ? statusForRun(String(bundleRun(bundle!).status ?? 'unknown')) : 'failed', verdict: facts?.run.verdict ?? (bundle!.verify.ok ? bundle!.verify.verdict : 'evidence verification failed'), scenario: facts?.run.scenarioId ?? String(bundleSpec(bundle!).scenarioId ?? bundleRun(bundle!).scenarioId ?? 'unknown'), created: facts?.run.createdAt ?? String(bundleRun(bundle!).createdAt ?? 'unknown'), revision: facts?.run.revision ?? String(bundleRun(bundle!).revision ?? bundle!.manifest.revision ?? 'unknown'), stale, checks: report?.checks ?? [], nodes, operations, events: timeline(events, facts ? runId : undefined), live: Boolean(facts && !TERMINAL.has(facts.run.status)), report,
+  const detail: RunDetail = { id: runId, source: sourceLabel(facts ? facts.run.mode : bundleRun(bundle!).mode), status: facts ? statusForRun(facts.run.status) : bundle!.verify.ok ? statusForRun(String(bundleRun(bundle!).status ?? 'unknown')) : 'failed', verdict: facts?.run.verdict ?? (bundle!.verify.ok ? bundle!.verify.verdict : 'evidence verification failed'), scenario: facts?.run.scenarioId ?? String(bundleSpec(bundle!).scenarioId ?? bundleRun(bundle!).scenarioId ?? 'unknown'), created: facts?.run.createdAt ?? String(bundleRun(bundle!).createdAt ?? 'unknown'), revision: facts?.run.revision ?? String(bundleRun(bundle!).revision ?? bundle!.manifest.revision ?? 'unknown'), stale, checks: report?.checks ?? [], nodes, operations, events: timeline(events, facts ? runId : undefined), live: Boolean(facts && !TERMINAL.has(facts.run.status)), report,
     headline: candidateHeadline(facts?.run.scenarioId ?? String(bundleSpec(bundle!).scenarioId ?? 'unknown'), report, qualityFile, events) };
   return runView(detail);
 }
@@ -437,7 +440,7 @@ function evidencePage(home: string, evidence: string[], runId: string): string |
   const eventResult = asRecord((qualityEvent?.data as { result?: unknown } | undefined)?.result);
   const quality = bundle ? asRecord(parseJsonFile(join(bundle.path, 'quality.json'))?.result) : asRecord(eventResult?.content);
   const checkpoints = facts?.checkpoints ?? (bundle ? (parseJsonFile(join(bundle.path, 'checkpoints.json'))?.checkpoints as unknown[] | undefined) ?? [] : []);
-  return evidenceView({ id: runId, source: bundle ? 'RECORDED REPLAY · synthetic' : 'LIVE · synthetic',
+  return evidenceView({ id: runId, source: sourceLabel(facts ? facts.run.mode : bundleRun(bundle!).mode),
     manifest: bundle?.manifest, receipt: bundle ? parseJsonFile(join(bundle.path, 'receipt.json')) : undefined,
     verify: bundle?.verify, spec, revision: facts?.run.revision, specHash: facts?.run.specHash,
     graphVersion: facts?.run.graphVersion, report: facts?.report ?? bundle?.report, checkpoints, quality,
@@ -447,7 +450,7 @@ function reportPage(home: string, evidence: string[], runId: string): string {
   const live = safeRunFacts(home, runId);
   const report = live?.report ?? findBundle(evidence, runId)?.report;
   if (!report) return htmlError(404, 'Report unavailable', 'Unknown run id or report unavailable.');
-  const source = live ? 'LIVE · this server’s journal · synthetic' : 'RECORDED REPLAY · verify result shown on run page · synthetic';
+  const source = sourceLabel(live ? live.run.mode : bundleRun(findBundle(evidence, runId)!).mode);
   return reportView(report, source);
 }
 function judgePage(evidence: string[]): string {
@@ -726,7 +729,7 @@ export async function startWebServer(options: WebOptions = {}): Promise<WebServe
       const after = Number(url.searchParams.get('after') ?? '0');
       if (!Number.isSafeInteger(after) || after < 0) { errorJson(response, 400, 'after must be a non-negative integer'); return; }
       const events = facts?.events.filter((event) => event.seq > after).slice(0, 1000) ?? (bundle ? readBundleEvents(bundle).filter((event) => event.seq > after).slice(0, 1000) : []);
-      sendJson(response, 200, { events, after, source: bundle ? 'RECORDED REPLAY' : 'LIVE' }); return;
+      sendJson(response, 200, { events, after, source: sourceLabel(facts ? facts.run.mode : bundleRun(bundle!).mode) }); return;
     }
     if (facts) apiRun(response, facts);
     else sendJson(response, 200, { run: { runId, status: 'recorded', mode: 'RECORDED REPLAY' }, eventCount: readBundleEvents(bundle!).length, operationCount: 0, checkpointCount: 0, verify: bundle!.verify });

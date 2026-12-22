@@ -2,8 +2,9 @@ import { existsSync, lstatSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { confinePath } from '../sandbox/paths.ts';
+import { sourceLabel } from './source.ts';
 
-export interface HistoryRecord { id: string; status: string; scenario: string; source: 'LIVE' | 'RECORDED REPLAY' | 'LOCAL DETERMINISTIC'; updated: string; runId?: string }
+export interface HistoryRecord { id: string; status: string; scenario: string; source: string; updated: string; runId?: string }
 export function findBundleDirectories(root: string): string[] {
   if (!existsSync(root)) return [];
   try { if (!lstatSync(root).isDirectory() || lstatSync(root).isSymbolicLink()) return []; } catch { return []; }
@@ -30,7 +31,7 @@ export function findBundleDirectories(root: string): string[] {
   inspect(confinePath(root, 'evidence directory'), 0);
   return paths;
 }
-export function readHistory(home: string, bundles: Array<{ id: string; status: string; scenario: string; updated: string }>): HistoryRecord[] {
+export function readHistory(home: string, bundles: Array<{ id: string; status: string; scenario: string; updated: string; mode: unknown }>): HistoryRecord[] {
   const records: HistoryRecord[] = [];
   try {
     const path = confinePath(join(home, 'journal.db'), 'journal database path');
@@ -38,11 +39,11 @@ export function readHistory(home: string, bundles: Array<{ id: string; status: s
       const db = new DatabaseSync(path, { readOnly: true });
       try {
         const rows = db.prepare('SELECT run_id,status,scenario_id,updated_at,mode FROM runs ORDER BY created_at DESC').all() as Array<Record<string, string>>;
-        for (const row of rows) records.push({ id: String(row.run_id), status: String(row.status), scenario: String(row.scenario_id), source: String(row.mode) === 'live' ? 'LIVE' : 'LOCAL DETERMINISTIC', updated: String(row.updated_at) });
+        for (const row of rows) records.push({ id: String(row.run_id), status: String(row.status), scenario: String(row.scenario_id), source: sourceLabel(row.mode), updated: String(row.updated_at) });
       } finally { db.close(); }
     }
   } catch { /* An unavailable journal contributes no rows; page reports empty state. */ }
   const ids = new Set(records.map((record) => record.id));
-  for (const bundle of bundles) if (!ids.has(bundle.id)) records.push({ ...bundle, source: 'RECORDED REPLAY' });
+  for (const bundle of bundles) if (!ids.has(bundle.id)) records.push({ ...bundle, source: sourceLabel(bundle.mode) });
   return records.sort((a, b) => b.updated.localeCompare(a.updated) || a.id.localeCompare(b.id));
 }
