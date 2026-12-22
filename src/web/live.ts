@@ -14,9 +14,10 @@ export interface LiveRunStatus {
   operations: Record<string, { count: number; dispositions: Record<string, number> }>;
   reporterNote: string;
 }
-function publicChildEnv(mode: 'local' | 'live', fault: string | undefined, env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+function publicChildEnv(home: string, mode: 'local' | 'live', fault: string | undefined, env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const child = childEnv(mode, fault, LIVE_RUN_CAP_MICROS / 1_000_000, true, env);
   for (const key of ['SONAR_TOKEN', 'SONAR_ORGANIZATION', 'SONAR_PROJECT_KEY', 'SONAR_CANDIDATE_PROJECT_KEY', 'TIRION_BIN']) delete child[key];
+  child.NODE_COMPILE_CACHE = confinePath(join(home, 'compile-cache'), 'compile cache');
   return child;
 }
 function completedSpend(home: string, runId: string): number | undefined {
@@ -35,7 +36,7 @@ export async function executePublicLiveRun(options: LiveRunOptions): Promise<voi
   const fault = scenario === 'S3' ? 'after-effect:restore_snapshot' : undefined;
   const marker = confinePath(join(home, 'runs', runId, 'fault-fired'), 'fault marker');
   const args = ['start', '--scenario', scenario, '--seed', '23', '--mode', mode, '--home', confinePath(home, 'live home'), '--id', runId, '--json'];
-  const first = await spawnCli(args, publicChildEnv(mode, fault, env), 240_000, scenario === 'S3' ? marker : undefined);
+  const first = await spawnCli(args, publicChildEnv(home, mode, fault, env), 240_000, scenario === 'S3' ? marker : undefined);
   if (scenario === 'S3' && first.signal === 'SIGKILL' && existsSync(marker)) {
     await resumeAfterLease(runId, home, mode, LIVE_RUN_CAP_MICROS / 1_000_000, env, true, 240_000);
   }

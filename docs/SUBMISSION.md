@@ -37,9 +37,10 @@ synthetic.
 
 ## How a judge can try it
 
-1. Open the Judge page and press **S0**. Real agents restore, check and report in about 15 seconds.
-2. Press **S2**. The corrupt backup is refused; no agent runs.
-3. Press **S3**. The process is killed after the restore, and a new one finishes the run.
+1. Open the Judge page and press **S0**. Real agents restore, check and report in about 45 seconds; the free server is slow
+   to start.
+2. Press **S2**. The corrupt backup is refused; no agent runs (about 30 seconds).
+3. Press **S3**. The process is killed after the restore, and a new one finishes the run (about 2 minutes).
 4. S1, the Tirion repair, is recorded because the hosted server does not have Tirion.
 
 Limits: one run at a time, 25 a day, $0.01 a run, $0.05 a day and $0.25 in total.

@@ -69,7 +69,7 @@ export const LIVE_JS = `document.addEventListener('DOMContentLoaded',()=>{
       catch(error){if(Date.now()-started>=360000)break;throw error}
       if(response.ok){const data=await response.json();received=true;renderSteps(data);
         if(['passed','failed','blocked','unknown'].includes(data.state)){renderSummary(id,data);return}}
-      if(!received&&progress)progress.textContent='Starting the run…';
+      if(!received&&progress)progress.textContent='Starting the run… '+Math.round((Date.now()-started)/1000)+' s. The free server can need about 30 seconds.';
       await wait(1000);
     }
     if(progress)progress.textContent='Stopped polling after 6 minutes.';
