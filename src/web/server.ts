@@ -1,4 +1,8 @@
 import { accessSync, constants, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { CSS as REDESIGNED_CSS, JS as REDESIGNED_JS, TIMELINE_JS as REDESIGNED_TIMELINE_JS, PREVIEW_JS as REDESIGNED_PREVIEW_JS } from './assets.ts';
+import { esc, json, page, htmlError } from './views/shared.ts';
+import { homeView, workspaceView, runsView, runView, type RunDetail } from './views/pages.ts';
+import { findBundleDirectories, readHistory } from './data.ts';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
@@ -32,14 +36,6 @@ interface Bundle { path: string; manifest: Record<string, unknown>; verify: Veri
 interface RunFacts { run: RunRecord; runDir: string; events: EventRecord[]; operations: OperationRecord[]; checkpoints: unknown[]; report: ReportDocument; leaseExpiresAt?: string }
 interface RunRequest { mode: 'local' | 'live'; scenario: string; seed: number; rtoMs: number; rpoSeconds: number }
 
-function esc(value: unknown): string {
-  return redact(String(value ?? '')).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] ?? char);
-}
-function json(value: unknown): string { return JSON.stringify(value, null, 2); }
-function tagStatus(value: unknown): string { return `<span class="status">${esc(value)}</span>`; }
-function page(title: string, source: string, content: string, script = false): string {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} · REHEARSE</title><link rel="stylesheet" href="/style.css"></head><body><a class="skip" href="#main">Skip to content</a><header><div class="source">${esc(source)}</div><div class="synthetic">Synthetic reference workloads only</div><nav aria-label="Main navigation"><a href="/">Home</a><a href="/workspace">Workspace</a><a href="/runs">Runs</a><a href="/judge">Judge</a><a href="/docs">Docs</a></nav></header><main id="main"><h1>${esc(title)}</h1>${content}</main><footer>REHEARSE · synthetic data · unknown evidence is not success</footer>${script ? '<script src="/app.js" defer></script><script src="/timeline.js" defer></script><script src="/preview.js" defer></script>' : ''}</body></html>`;
-}
 function html(response: ServerResponse, status: number, body: string): void {
   response.writeHead(status, { 'content-type': 'text/html; charset=utf-8' }); response.end(body);
 }
@@ -47,7 +43,6 @@ function sendJson(response: ServerResponse, status: number, value: unknown): voi
   response.writeHead(status, { 'content-type': 'application/json; charset=utf-8' }); response.end(redact(JSON.stringify(value)));
 }
 function errorJson(response: ServerResponse, status: number, message: string): void { sendJson(response, status, { ok: false, error: message }); }
-function sourceLive(): string { return 'LIVE · this server’s journal'; }
 function validRunId(value: string): boolean { return RUN_ID.test(value); }
 function asRecord(value: unknown): Record<string, unknown> | undefined {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
@@ -178,27 +173,7 @@ function safeRunFacts(home: string, runId: string): RunFacts | undefined {
   try { return getRunFacts(home, runId); } catch { return undefined; }
 }
 function findBundles(root: string): Bundle[] {
-  if (!existsSync(root)) return [];
-  try { if (!lstatSync(root).isDirectory() || lstatSync(root).isSymbolicLink()) return []; } catch { return []; }
-  const paths: string[] = [];
-  const inspect = (dir: string, depth: number): void => {
-    if (depth > 2 || paths.length > 500) return;
-    let entries: string[];
-    try { entries = readdirSync(dir); } catch { return; }
-    for (const name of entries) {
-      const child = join(dir, name);
-      try {
-        const stat = lstatSync(child);
-        if (stat.isSymbolicLink()) continue;
-        if (stat.isDirectory()) {
-          if (existsSync(join(child, 'manifest.json'))) paths.push(child);
-          else if (name === 'cycles' || depth === 0) inspect(child, depth + 1);
-        }
-      } catch { continue; }
-    }
-  };
-  inspect(root, 0);
-  return paths.map((path) => {
+  return findBundleDirectories(root).map((path) => {
     const manifest = parseJsonFile(join(path, 'manifest.json')) ?? {};
     const report = parseJsonFile(join(path, 'report.json')) as unknown as ReportDocument | undefined;
     return { path, manifest, verify: verifyBundle(path), ...(report ? { report } : {}) };
@@ -229,9 +204,6 @@ function readCapability(home: string, environment: NodeJS.ProcessEnv): { writabl
   if (!operatorConfigured) reasons.push('REHEARSE_OPERATOR_TOKEN is not configured.');
   return { writable, openAi, tirion, operatorConfigured, reasons };
 }
-function htmlError(status: number, title: string, message: string): string {
-  return page(title, sourceLive(), `<section class="panel error"><p>${esc(message)}</p><p>Unknown or unavailable evidence is not treated as success.</p></section>`);
-}
 function timelineState(kind: string, data: object): { label: string; marker: string } {
   const nodeId = (data as { nodeId?: unknown }).nodeId;
   if (kind === 'run.created') return { label: 'planned', marker: '□' };
@@ -255,56 +227,79 @@ function timeline(events: EventRecord[], runId?: string): string {
   const attributes = runId ? ` data-run-id="${esc(runId)}" data-after="${latest}"` : '';
   return `${events.length ? '' : '<p class="panel">Loading or no events recorded.</p>'}<ol class="timeline" aria-label="Run event timeline" data-run-events${attributes}>${rows}</ol>`;
 }
-function displayRunList(home: string): string {
+function homePage(_home: string, evidence: string): string {
+  const sample = findBundles(evidence).find((bundle) => bundle.verify.ok && bundle.report);
+  return homeView(sample?.report ? { runId: String(sample.manifest.runId), verdict: sample.verify.verdict, checks: sample.report.checks, provenance: `Bundle ${sample.path}; evidence verification passed.`, source: 'RECORDED REPLAY' } : undefined);
+}
+function budgetStatus(home: string, environment: NodeJS.ProcessEnv): string {
+  const configured = Number(environment.REHEARSE_BUDGET_USD);
+  if (!Number.isFinite(configured) || configured < 0) return 'Journal budget cap is not configured; spend/cap is unknown.';
   try {
     const db = database(join(home, 'journal.db'));
     try {
-      const rows = db.prepare('SELECT run_id,status,scenario_id,created_at,updated_at FROM runs ORDER BY created_at DESC').all() as Row[];
-      if (!rows.length) return '<p class="panel">No live journal runs recorded yet.</p>';
-      return `<ul>${rows.map((row) => `<li><a href="/runs/${encodeURIComponent(String(row.run_id))}">${esc(row.run_id)}</a> · ${tagStatus(row.status)} · scenario ${esc(row.scenario_id)} · updated ${esc(row.updated_at)}</li>`).join('')}</ul>`;
+      const row = db.prepare('SELECT COALESCE(SUM(cost_usd_micros),0) AS total FROM spend').get() as Row | undefined;
+      const spent = Number(row?.total ?? 0) / 1_000_000;
+      return `Journal spend: $${spent.toFixed(4)} spent of $${configured.toFixed(4)} cap.`;
     } finally { db.close(); }
-  } catch { return '<p class="panel">Journal unavailable; live runs cannot be read.</p>'; }
-}
-function replayList(evidence: string): string {
-  const bundles = findBundles(evidence);
-  if (!bundles.length) return '<p class="panel">No recorded evidence bundles found. Empty is not a zero-success claim.</p>';
-  return `<ul>${bundles.map((bundle) => {
-    const id = String(bundle.manifest.runId ?? 'unknown');
-    return `<li><a href="/runs/${encodeURIComponent(id)}">${esc(id)}</a> · ${tagStatus(bundle.verify.ok ? `verified · ${bundle.verify.verdict}` : 'verification failed')} · ${esc(bundle.manifest.mode ?? 'unknown mode')}</li>`;
-  }).join('')}</ul>`;
-}
-function homePage(home: string, evidence: string): string {
-  const first = findBundles(evidence)[0];
-  const sample = first?.report ? `<p>Recorded report sample: <a href="/reports/${encodeURIComponent(String(first.manifest.runId))}">${esc(first.manifest.runId)}</a> · source ${esc(first.path)} · ${esc(first.verify.ok ? 'verified' : 'verification failed')}.</p>` : '<p>No recorded report sample is available; no sample is invented.</p>';
-  return page('Restore confidence from observed evidence', sourceLive(), `<section class="panel"><p>Restore confidence comes from independently checked synthetic business invariants, not a successful process exit alone.</p><p><a class="actions" href="/judge">Try the reference rehearsal</a></p><p>Scope: synthetic reference-orders fixtures only; no arbitrary targets, credentials or production systems.</p></section><div class="grid"><section><h2>Live</h2><p class="source">LIVE · this server’s journal</p>${displayRunList(home)}</section><section><h2>Replay</h2><p class="source">RECORDED REPLAY · verified bundle, with verify result</p>${replayList(evidence)}</section></div><section class="panel"><h2>Recorded sample</h2>${sample}</section>`);
+  } catch { return `Journal spend unavailable; configured cap is $${configured.toFixed(4)}.`; }
 }
 function workspacePage(home: string, environment: NodeJS.ProcessEnv): string {
   const capability = readCapability(home, environment);
-  const ready = capability.writable && capability.openAi && capability.tirion && capability.operatorConfigured;
-  const reasons = capability.reasons.length ? `<ul>${capability.reasons.map((reason) => `<li>${esc(reason)}</li>`).join('')}</ul>` : '<p>Live prerequisites detected; the operator token is still required in the request.</p>';
   let preview: string;
   try { preview = json(previewData({ mode: 'local', scenario: 'S0', seed: 1, rtoMs: 60000, rpoSeconds: 600 })); }
-  catch { preview = 'Fixture preview unavailable.'; }
-  return page('Workspace', sourceLive(), `<section class="panel"><p>Only bounded synthetic scenarios are accepted. Paths and targets are server-selected.</p><form data-live-form data-ready="${ready}"><label for="scenario">Scenario</label><select id="scenario" name="scenario"><option>S0</option><option>S1</option><option>S2</option><option>S3</option></select><label for="seed">Seed</label><input id="seed" name="seed" type="number" min="-1000000" max="1000000" value="1" required><label for="rto">RTO objective (ms)</label><input id="rto" name="rtoMs" type="number" min="0" max="600000" value="60000" required><label for="rpo">RPO objective (seconds)</label><input id="rpo" name="rpoSeconds" type="number" min="0" max="600" value="600" required><p>Budget display: local deterministic rehearsal makes no paid model calls. A live monetary budget is not exposed here (unknown).</p><details><summary>Generated manifest preview</summary><pre data-preview>${esc(preview)}</pre></details><label for="operator">Operator token (sent only with a LIVE request)</label><input id="operator" name="operatorToken" type="password" autocomplete="off"><button type="submit" disabled>Start LIVE run</button><div>${reasons}</div><p><a href="/judge">Run a local deterministic test instead</a></p><p role="status" aria-live="polite" data-live-status></p></form></section>`, true);
+  catch { preview = 'Fixture preview unavailable; no preview is claimed.'; }
+  return workspaceView(capability.writable && capability.openAi && capability.tirion && capability.operatorConfigured, capability.reasons, preview, budgetStatus(home, environment));
+}
+function runsPage(home: string, evidence: string, url: URL): string {
+  const bundles = findBundles(evidence);
+  const records = readHistory(home, bundles.map((bundle) => ({ id: String(bundle.manifest.runId ?? ''), status: bundle.verify.ok ? String(bundle.verify.verdict ?? 'passed') : 'failed', scenario: String(bundle.manifest.scenarioId ?? 'unknown'), updated: String(bundle.manifest.createdAt ?? '' ) })));
+  const params = url.searchParams;
+  const search = (params.get('search') ?? '').slice(0, 128);
+  const status = params.get('status') ?? '';
+  const scenario = params.get('scenario') ?? '';
+  const source = params.get('source') ?? '';
+  const parsedPage = Number(params.get('page') ?? 1);
+  const pageNumber = Number.isSafeInteger(parsedPage) && parsedPage > 0 ? Math.min(parsedPage, 100000) : 1;
+  const filtered = records.filter((record) => (!status || record.status.toLowerCase() === status.toLowerCase()) && (!scenario || record.scenario === scenario) && (!source || record.source === source) && record.id.toLowerCase().includes(search.toLowerCase()));
+  const total = filtered.length;
+  const pages = Math.max(1, Math.ceil(total / 25));
+  const currentPage = Math.min(pageNumber, pages);
+  const rows = filtered.slice((currentPage - 1) * 25, currentPage * 25).map((record) => ({ ...record, updated: record.updated || 'unknown' }));
+  return runsView({ status, scenario, source, search, page: currentPage, pages, rows, total });
+}
+function statusForRun(status: string): string {
+  return TERMINAL.has(status) ? status : 'running';
 }
 function runPage(home: string, evidence: string, runId: string): string {
   const facts = safeRunFacts(home, runId);
-  if (facts) {
-    const lastHeartbeat = facts.leaseExpiresAt ? Date.parse(facts.leaseExpiresAt) - 15_000 : Number.NaN;
-    const stale = !TERMINAL.has(facts.run.status) && (!Number.isFinite(lastHeartbeat) || Date.now() - lastHeartbeat > 30_000);
-    const heartbeat = Number.isFinite(lastHeartbeat) ? new Date(lastHeartbeat).toISOString() : 'unavailable';
-    const staleLabel = stale ? '<p class="error">STALE · no heartbeat for more than 30 seconds, or heartbeat unavailable.</p>' : '';
-    const operations = facts.operations.length ? `<ul>${facts.operations.map((item) => {
-      const end = item.status === 'intent' ? Date.now() : Date.parse(item.updatedAt);
-      const elapsed = Math.max(0, end - Date.parse(item.createdAt));
-      return `<li>${esc(item.actor)} / ${esc(item.tool)} · attempt ${item.attempt} · ${esc(item.status)} · dependency ${esc(item.logicalStepId)} · last activity ${esc(item.updatedAt)} · elapsed ${elapsed} ms · error ${esc(item.error ?? 'none recorded')}</li>`;
-    }).join('')}</ul>` : '<p>No agent/node operation records; unavailable is not success.</p>';
-    return page(`Run ${runId}`, 'LIVE · this server’s journal · synthetic data', `<section class="panel"><p>${tagStatus(facts.run.status)} · ${esc(facts.run.verdict ?? 'verdict unavailable')}</p><p>Scenario ${esc(facts.run.scenarioId)} · created ${esc(facts.run.createdAt)} · updated ${esc(facts.run.updatedAt)} · revision ${esc(facts.run.revision)}</p><p>Last lease heartbeat: ${esc(heartbeat)} (approximate from the journal lease).</p>${staleLabel}</section><h2>Timeline</h2><div aria-live="polite">${timeline(facts.events, runId)}</div><h2>Agent and node detail</h2>${operations}<p><a href="/runs/${encodeURIComponent(runId)}/evidence">Evidence provenance</a> · <a href="/reports/${encodeURIComponent(runId)}">Morning report</a></p>`, true);
+  const bundle = facts ? undefined : findBundle(evidence, runId);
+  if (!facts && !bundle) return htmlError(404, 'Run unavailable', 'Unknown run id or unavailable evidence.', `/runs/${runId}`);
+  const events = facts?.events ?? readBundleEvents(bundle!);
+  const report = facts?.report ?? bundle?.report;
+  const started = new Map<string, number>();
+  const nodes: RunDetail['nodes'] = [];
+  const seen = new Set<string>();
+  for (const event of events) {
+    const data = asRecord(event.data) ?? {};
+    const nodeId = typeof data.nodeId === 'string' ? data.nodeId : undefined;
+    if (!nodeId) continue;
+    if (event.kind === 'node.started' || event.kind === 'workflow.step.started') started.set(nodeId, Date.parse(event.ts));
+    if (event.kind !== 'node.result' && event.kind !== 'workflow.step.finished' && event.kind !== 'workflow.step.failed' && event.kind !== 'workflow.step.skipped' && event.kind !== 'workflow.checkpointed') continue;
+    const result = asRecord(data.result);
+    const status = event.kind === 'workflow.step.skipped' ? 'skipped' : String(data.status ?? result?.status ?? (event.kind.endsWith('failed') ? 'failed' : 'completed'));
+    const checkpointData = asRecord(data);
+    const checkpoint = event.kind === 'workflow.checkpointed' ? checkpointData?.seq ?? checkpointData?.checkpointSeq : undefined;
+    if (!seen.has(nodeId)) {
+      seen.add(nodeId);
+      nodes.push({ name: nodeId.replace(/[._-]+/g, ' '), actor: String(data.actor ?? data.tool ?? 'workflow'), status, attempts: String(data.attempt ?? 1), duration: started.has(nodeId) ? `${Math.max(0, Date.parse(event.ts) - started.get(nodeId)!)} ms` : 'unknown', checkpoint: checkpoint !== undefined ? String(checkpoint) : 'not recorded' });
+    }
   }
-  const bundle = findBundle(evidence, runId);
-  if (!bundle) return htmlError(404, 'Run unavailable', 'Unknown run id or unavailable evidence.');
-  const ev = readBundleEvents(bundle);
-  return page(`Recorded run ${runId}`, `RECORDED REPLAY · ${bundle.verify.ok ? `verified · ${bundle.verify.verdict}` : `verification failed · ${bundle.verify.problems.join('; ')}`} · synthetic data`, `<section class="panel"><p>Source: ${esc(bundle.path)}</p><p>Verify: ${tagStatus(bundle.verify.ok ? `verified · ${bundle.verify.verdict}` : 'verification failed')}</p><p>Unknown or mismatched evidence is highlighted, never promoted to success.</p></section><h2>Recorded timeline</h2>${timeline(ev)}<p><a href="/runs/${encodeURIComponent(runId)}/evidence">Evidence provenance</a> · <a href="/reports/${encodeURIComponent(runId)}">Morning report</a></p>`);
+  const ops = facts?.operations ?? [];
+  const operations = ops.length ? `<ol>${ops.map((item) => `<li>${esc(item.actor)} → ${esc(item.tool)} · ${esc(item.disposition)} / ${esc(item.status)} · attempt ${item.attempt} · ${esc(item.logicalStepId)} · ${esc(item.error ?? 'no error recorded')}</li>`).join('')}</ol>` : '<p>No operation ledger entries are available; this is not evidence of zero operations.</p>';
+  const lastHeartbeat = facts?.leaseExpiresAt ? Date.parse(facts.leaseExpiresAt) - 15_000 : Number.NaN;
+  const stale = facts && !TERMINAL.has(facts.run.status) ? `<p class="error">${Number.isFinite(lastHeartbeat) && Date.now() - lastHeartbeat <= 30000 ? 'Run is active; journal lease heartbeat is current.' : 'STALE · heartbeat unavailable or older than 30 seconds.'}</p>` : '';
+  const detail: RunDetail = { id: runId, source: facts ? 'LIVE · this server journal' : `RECORDED REPLAY · ${bundle!.verify.ok ? `verified · ${bundle!.verify.verdict}` : 'verification failed'}`, status: facts ? statusForRun(facts.run.status) : bundle!.verify.ok ? 'passed' : 'failed', verdict: facts?.run.verdict ?? (bundle!.verify.ok ? bundle!.verify.verdict : 'evidence verification failed'), scenario: facts?.run.scenarioId ?? String(bundle!.manifest.scenarioId ?? 'unknown'), created: facts?.run.createdAt ?? String(bundle!.manifest.createdAt ?? 'recorded'), revision: facts?.run.revision ?? String(bundle!.manifest.revision ?? 'unknown'), stale, checks: report?.checks ?? [], nodes, operations, events: timeline(events, facts ? runId : undefined), live: Boolean(facts && !TERMINAL.has(facts.run.status)) };
+  return runView(detail);
 }
 function readBundleEvents(bundle: Bundle): EventRecord[] {
   try {
@@ -340,7 +335,7 @@ function evidencePage(home: string, evidence: string, runId: string): string {
   const hasDiff = Array.isArray(manifest?.artifacts) && manifest.artifacts.some((entry) => asRecord(entry)?.path === 'patches/candidate.diff');
   const patch = `<p>Patch diff: ${hasDiff && verified ? 'redacted artifact available in downloads' : hasDiff ? 'recorded but download refused until verification passes' : 'not recorded'}.</p>`;
   const source = bundle ? `RECORDED REPLAY · ${bundle.verify.ok ? 'verified' : 'verify mismatch'} · synthetic` : 'LIVE · this server’s journal · synthetic';
-  return page(`Evidence · ${runId}`, source, `<section class="panel"><h2>Provenance and scope</h2>${verification}<p>Backup digest: ${esc(backupDigest)}</p><p>Manifest input artifact hashes are listed above; unavailable hashes remain unknown.</p><h2>Check outputs</h2>${checkWarnings}<pre>${esc(json(checks.length ? checks : 'unknown; no check outputs recorded'))}</pre><h2>Checkpoint ids and sequence</h2><pre>${esc(json(checkpoints))}</pre>${patch}<h2>Sonar status</h2><pre>${esc(json(quality ? (quality.data as { result?: unknown }).result : sonar))}</pre>${sonarLink}<p>Exit codes and redacted logs are available only as listed bundle artifacts; missing is unavailable, not zero.</p></section>`);
+  return page(`Evidence · ${runId}`, source, `<section class="panel"><h2>Provenance and scope</h2>${verification}<p>Backup digest: ${esc(backupDigest)}</p><p>Manifest input artifact hashes are listed above; unavailable hashes remain unknown.</p><h2>Check outputs</h2>${checkWarnings}<pre>${esc(json(checks.length ? checks : 'unknown; no check outputs recorded'))}</pre><h2>Checkpoint ids and sequence</h2><pre>${esc(json(checkpoints))}</pre>${patch}<h2>Sonar status</h2><pre>${esc(json(quality ? (quality.data as { result?: unknown }).result : sonar))}</pre>${sonarLink}<p>Exit codes and redacted logs are available only as listed bundle artifacts; missing is unavailable, not zero.</p></section>`, false, `/runs/${runId}/evidence`);
 }
 function reportPage(home: string, evidence: string, runId: string): string {
   const live = safeRunFacts(home, runId);
@@ -348,19 +343,19 @@ function reportPage(home: string, evidence: string, runId: string): string {
   if (!report) return htmlError(404, 'Report unavailable', 'Unknown run id or report unavailable.');
   const rendered = renderRunReport(report);
   const source = live ? 'LIVE · this server’s journal · synthetic' : 'RECORDED REPLAY · verify result shown on run page · synthetic';
-  return page(`Morning report · ${runId}`, source, `<section class="panel"><pre>${esc(rendered.markdown)}</pre><p><a href="/reports/${encodeURIComponent(runId)}.json">Download JSON</a> · <a href="/reports/${encodeURIComponent(runId)}.md">Download Markdown</a></p></section>`);
+  return page(`Morning report · ${runId}`, source, `<section class="panel"><pre>${esc(rendered.markdown)}</pre><p><a href="/reports/${encodeURIComponent(runId)}.json">Download JSON</a> · <a href="/reports/${encodeURIComponent(runId)}.md">Download Markdown</a></p></section>`, false, `/reports/${runId}`);
 }
 function docsPage(): string {
   return page('Documentation', 'LOCAL DETERMINISTIC TEST · synthetic workloads', `<section class="panel"><h2>Quickstart</h2><pre>npm start
 rehearse start --scenario S0 --mode local
-rehearse verify &lt;bundle-directory&gt;</pre><h2>Manifest and schemas</h2><p>Recovery manifests are validated by the strict RecoverySpec schema. HTTP requests accept only scenario, bounded seed, objectives and mode; no target or filesystem path.</p><h2>Safety model</h2><p>Local mode executes deterministic synthetic fixtures. Live mode needs configured model and Tirion capabilities plus an operator token. Evidence verification fails closed; unknown checks are not pass.</p><h2>Architecture and constraints</h2><p>Node HTTP server-rendered pages, SQLite journal, independently checked synthetic business state, redacted evidence bundles. No external assets or production targets.</p><h2>Verification</h2><p>Use the judge to verify a recorded bundle and run a local S0 or S2 deterministic rehearsal.</p><h2>HTTP API</h2><p>POST /api/runs; GET /api/runs/:id, /events?after=seq, /report, /receipt. All run IDs are validated before lookup.</p></section>`);
+rehearse verify &lt;bundle-directory&gt;</pre><h2>Manifest and schemas</h2><p>Recovery manifests are validated by the strict RecoverySpec schema. HTTP requests accept only scenario, bounded seed, objectives and mode; no target or filesystem path.</p><h2>Safety model</h2><p>Local mode executes deterministic synthetic fixtures. Live mode needs configured model and Tirion capabilities plus an operator token. Evidence verification fails closed; unknown checks are not pass.</p><h2>Architecture and constraints</h2><p>Node HTTP server-rendered pages, SQLite journal, independently checked synthetic business state, redacted evidence bundles. No external assets or production targets.</p><h2>Verification</h2><p>Use the judge to verify a recorded bundle and run a local S0 or S2 deterministic rehearsal.</p><h2>HTTP API</h2><p>POST /api/runs; GET /api/runs/:id, /events?after=seq, /report, /receipt. All run IDs are validated before lookup.</p></section>`, false, '/docs');
 }
 function judgePage(evidence: string): string {
   const first = findBundles(evidence)[0];
   const recorded = first ? `<p><a href="/runs/${encodeURIComponent(String(first.manifest.runId))}">Open recorded reference run ${esc(first.manifest.runId)}</a></p><button data-action="verify" data-endpoint="/api/judge/verify" data-payload="${esc(JSON.stringify({ runId: first.manifest.runId }))}">Verify this evidence</button>` : '<p class="panel">No recorded reference run is available. No example has been fabricated.</p>';
   return page('Evidence judge', 'LOCAL DETERMINISTIC TEST · synthetic workloads', `<section class="panel"><h2>Recorded reference</h2>${recorded}<h2>Fresh sandbox rehearsal</h2><p>Runs local deterministic S0 or S2 only; no paid calls. Concurrency is limited to two, with rate limiting. The temporary fixture is removed after the run.</p><div class="actions"><button data-action="run" data-endpoint="/api/judge/run" data-payload="{&quot;scenario&quot;:&quot;S0&quot;,&quot;seed&quot;:1}">Run S0 sandbox rehearsal</button><button data-action="run" data-endpoint="/api/judge/run" data-payload="{&quot;scenario&quot;:&quot;S2&quot;,&quot;seed&quot;:1}">Run S2 sandbox rehearsal</button></div><p>CLI commands:</p><pre>rehearse start --scenario S0 --mode local
 rehearse start --scenario S2 --seed 1 --mode local
-rehearse verify &lt;bundle-directory&gt;</pre><p role="status" aria-live="polite" data-live-status>Ready. No result is claimed until observed.</p></section>`, true);
+rehearse verify &lt;bundle-directory&gt;</pre><p role="status" aria-live="polite" data-live-status>Ready. No result is claimed until observed.</p></section>`, true, '/judge');
 }
 function shiftPage(home: string, evidence: string): string {
   const live: ReportDocument[] = [];
@@ -379,7 +374,7 @@ function shiftPage(home: string, evidence: string): string {
   const replay = bundles.filter((bundle) => bundle.verify.ok && bundle.report && !includedIds.has(String(bundle.manifest.runId))).map((bundle) => bundle.report!);
   const reports = [...live, ...replay];
   const failed = bundles.filter((bundle) => !bundle.verify.ok).length;
-  return page('Whole-night report', 'LIVE + RECORDED REPLAY · synthetic; verification outcomes shown', `<section class="panel"><p>Reports included: ${reports.length} (live journal: ${live.length}; verified replay: ${replay.length}). Excluded bundles with verification failures: ${failed}. Missing or failed evidence is not counted as success.</p><pre>${esc(renderShiftReport(reports))}</pre></section>`);
+  return page('Whole-night report', 'LIVE + RECORDED REPLAY · synthetic; verification outcomes shown', `<section class="panel"><p>Reports included: ${reports.length} (live journal: ${live.length}; verified replay: ${replay.length}). Excluded bundles with verification failures: ${failed}. Missing or failed evidence is not counted as success.</p><pre>${esc(renderShiftReport(reports))}</pre></section>`, false, '/reports/shift');
 }
 function validateRunRequest(value: unknown, liveOnly = false): RunRequest {
   const record = asRecord(value);
@@ -464,11 +459,11 @@ export async function startWebServer(options: WebOptions = {}): Promise<WebServe
     const url = new URL(request.url ?? '/', `http://${request.headers.host ?? '127.0.0.1'}`);
     const pathname = decodeURIComponent(url.pathname);
     if (method !== 'GET' && method !== 'HEAD' && method !== 'POST') { response.setHeader('allow', 'GET, HEAD, POST'); errorJson(response, 405, 'Method not allowed'); return; }
-    if (pathname === '/style.css' && isReadRequest(request)) { response.writeHead(200, { 'content-type': 'text/css; charset=utf-8' }); response.end(CSS); return; }
-    if (pathname === '/app.js' && isReadRequest(request)) { response.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' }); response.end(JS); return; }
-    if (pathname === '/timeline.js' && isReadRequest(request)) { response.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' }); response.end(TIMELINE_JS); return; }
-    if (pathname === '/preview.js' && isReadRequest(request)) { response.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' }); response.end(PREVIEW_JS); return; }
-    if (isReadRequest(request) && !readAuthorized(request, environment)) { html(response, 401, htmlError(401, 'Unauthorized', 'A valid unexpired read key is required.')); return; }
+    if (pathname === '/style.css' && isReadRequest(request)) { response.writeHead(200, { 'content-type': 'text/css; charset=utf-8' }); response.end(REDESIGNED_CSS || CSS); return; }
+    if (pathname === '/app.js' && isReadRequest(request)) { response.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' }); response.end(REDESIGNED_JS || JS); return; }
+    if (pathname === '/timeline.js' && isReadRequest(request)) { response.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' }); response.end(REDESIGNED_TIMELINE_JS || TIMELINE_JS); return; }
+    if (pathname === '/preview.js' && isReadRequest(request)) { response.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' }); response.end(REDESIGNED_PREVIEW_JS || PREVIEW_JS); return; }
+    if (isReadRequest(request) && !readAuthorized(request, environment)) { html(response, 401, htmlError(401, 'Unauthorized', 'A valid unexpired read key is required.', pathname)); return; }
     if (method === 'POST') {
       if (!sameOrigin(request)) { errorJson(response, 403, 'Cross-origin request refused'); return; }
       await handlePost(request, response, pathname); return;
@@ -476,7 +471,7 @@ export async function startWebServer(options: WebOptions = {}): Promise<WebServe
     if (pathname.startsWith('/api/')) { await handleApiGet(response, url, pathname); return; }
     if (pathname === '/') { html(response, 200, homePage(home, evidence)); return; }
     if (pathname === '/workspace') { html(response, 200, workspacePage(home, environment)); return; }
-    if (pathname === '/runs') { html(response, 200, page('Runs', sourceLive(), `<section><h2>LIVE · this server’s journal</h2>${displayRunList(home)}</section><section><h2>RECORDED REPLAY · verified bundle and result</h2>${replayList(evidence)}</section>`)); return; }
+    if (pathname === '/runs') { html(response, 200, runsPage(home, evidence, url)); return; }
     if (pathname === '/judge') { html(response, 200, judgePage(evidence)); return; }
     if (pathname === '/docs') { html(response, 200, docsPage()); return; }
     if (pathname === '/reports/shift' || pathname.startsWith('/reports/shift/')) {
@@ -502,7 +497,7 @@ export async function startWebServer(options: WebOptions = {}): Promise<WebServe
       if (format) { reportDownload(response, report, format === 'json' ? 'json' : 'md'); return; }
       html(response, 200, reportPage(home, evidence, id)); return;
     }
-    html(response, 404, htmlError(404, 'Not found', 'The requested page does not exist.'));
+    html(response, 404, htmlError(404, 'Not found', 'The requested page does not exist.', pathname));
   }
   async function handlePost(request: IncomingMessage, response: ServerResponse, pathname: string): Promise<void> {
     const operatorKey = environment.REHEARSE_OPERATOR_TOKEN;

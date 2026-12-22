@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -64,7 +64,58 @@ function postHeaders(extra: Record<string, string> = {}): Record<string, string>
   assert.equal(existsSync(join(home, 'journal.db')), false, 'GET page rendering must not create or mutate a missing journal');
   const css = await request('/style.css');
   assert.equal(css.status, 200);
-  assert.match(await css.text(), /prefers-color-scheme/);
+  const styles = await css.text();
+  assert.match(styles, /prefers-color-scheme/);
+  assert.match(styles, /--accent:#245f9e/);
+  assert.match(styles, /aria-current/);
+  const homeResponse = await request('/');
+  const homeBody = await homeResponse.text();
+  assert.match(homeBody, /Five-step method/);
+  assert.match(homeBody, /exit 0/i);
+  assert.match(homeBody, /<svg class="mark"/);
+});
+
+test('run history filters and searches live and recorded sources on the server', async () => {
+  const response = await request(`/runs?source=${encodeURIComponent('RECORDED REPLAY')}&search=${recordedRun}&scenario=S0`);
+  assert.equal(response.status, 200);
+  const body = await response.text();
+  assert.match(body, /name="search"/);
+  assert.match(body, /name="status"/);
+  assert.match(body, /name="scenario"/);
+  assert.match(body, /name="source"/);
+  assert.match(body, new RegExp(recordedRun));
+  assert.match(body, /RECORDED REPLAY/);
+  const run = await request(`/runs/${recordedRun}`);
+  const runBody = await run.text();
+  assert.match(runBody, /Business checks/);
+  assert.match(runBody, /Workflow/);
+  assert.match(runBody, /Operations ledger/);
+  assert.match(runBody, /Raw recorded events/);
+  const noMatch = await request('/runs?search=not-a-run-id');
+  assert.match(await noMatch.text(), /No matching records/);
+  const hostile = await request('/runs?search=%3Cscript%3E');
+  const hostileBody = await hostile.text();
+  assert.match(hostileBody, /value="&lt;script&gt;"/);
+  assert.doesNotMatch(hostileBody, /<script>/);
+});
+
+test('nested cycle exports are discovered in run history', async () => {
+  const source = join(evidence, recordedRun);
+  const nestedId = 'cycle-run-08a';
+  const nested = join(evidence, 'night-shift', 'cycles', 'segment-01', nestedId);
+  mkdirSync(join(nested, '..'), { recursive: true });
+  cpSync(source, nested, { recursive: true });
+  const manifestPath = join(nested, 'manifest.json');
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as Record<string, unknown>;
+  manifest.runId = nestedId;
+  writeFileSync(manifestPath, JSON.stringify(manifest));
+  try {
+    const response = await request(`/runs?search=${nestedId}&source=${encodeURIComponent('RECORDED REPLAY')}`);
+    assert.equal(response.status, 200);
+    assert.match(await response.text(), new RegExp(nestedId));
+  } finally {
+    rmSync(join(evidence, 'night-shift'), { recursive: true, force: true });
+  }
 });
 
 test('recorded bundle APIs verify evidence and provide sequenced events, reports and receipts', async () => {
@@ -111,7 +162,11 @@ test('read keys enforce expiry; cross-origin, read-key writes, live auth and ove
   const original = serverEnvironment.REHEARSE_READ_KEY;
   serverEnvironment.REHEARSE_READ_KEY = 'web-read-secret';
   try {
-    assert.equal((await request('/')).status, 401);
+    const unauthorized = await request('/');
+    assert.equal(unauthorized.status, 401);
+    const unauthorizedBody = await unauthorized.text();
+    assert.match(unauthorizedBody, /401 · Unauthorized/);
+    assert.match(unauthorizedBody, /role="alert"/);
     assert.equal((await request('/', { headers: { authorization: 'Bearer incorrect' } })).status, 401);
     assert.equal((await request('/', { headers: { authorization: 'Bearer web-read-secret' } })).status, 200);
     const readWrite = await request('/api/runs', { method: 'POST', headers: postHeaders({ authorization: 'Bearer web-read-secret' }), body: JSON.stringify({ mode: 'local', scenario: 'S0' }) });
@@ -131,6 +186,9 @@ test('read keys enforce expiry; cross-origin, read-key writes, live auth and ove
   const tooLarge = await request('/api/runs', { method: 'POST', headers: postHeaders(), body: 'x'.repeat(4097) });
   assert.equal(tooLarge.status, 413);
   assert.equal((await request('/api/runs/missing-id')).status, 404);
+  const notFound = await request('/missing-page');
+  assert.equal(notFound.status, 404);
+  assert.match(await notFound.text(), /404 · Not found/);
   assert.equal((await request(`/api/runs/${recordedRun}/events?after=-1`)).status, 400);
 });
 
