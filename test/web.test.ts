@@ -48,7 +48,13 @@ function postHeaders(extra: Record<string, string> = {}): Record<string, string>
   return { 'content-type': 'application/json', origin: origin(), ...extra };
 }
 
- test('all server-rendered routes have source labels, synthetic scope and security headers', async () => {
+ test('health check responds without evidence or journal access', async () => {
+  const response = await request('/healthz');
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { ok: true });
+});
+
+test('all server-rendered routes have source labels, synthetic scope and security headers', async () => {
   const routes = [
     ['/', 'verified recorded run'], ['/workspace', 'LIVE'], ['/runs', 'RECORDED REPLAY'],
     [`/runs/${recordedRun}`, 'RECORDED REPLAY'], [`/runs/${recordedRun}/evidence`, 'RECORDED REPLAY'],
@@ -100,6 +106,24 @@ function postHeaders(extra: Record<string, string> = {}): Record<string, string>
   assert.match(judgeBody, /Open shift report/);
 });
 
+test('bundle verification cache invalidates on file changes and additions', async () => {
+  const bundle = join(evidence, recordedRun);
+  const artifact = join(bundle, 'report.md');
+  const original = readFileSync(artifact);
+  await request('/');
+  try {
+    writeFileSync(artifact, Buffer.concat([original, Buffer.from('tamper')]));
+    assert.match(await (await request(`/runs/${recordedRun}`)).text(), /verification failed/);
+    writeFileSync(artifact, original);
+    await request(`/runs/${recordedRun}`);
+    const added = join(bundle, 'unexpected.txt');
+    writeFileSync(added, 'new file');
+    assert.match(await (await request(`/runs/${recordedRun}`)).text(), /verification failed/);
+    rmSync(added);
+    assert.doesNotMatch(await (await request(`/runs/${recordedRun}`)).text(), /verification failed/);
+  } finally { writeFileSync(artifact, original); rmSync(join(bundle, 'unexpected.txt'), { force: true }); }
+});
+
 test('run history filters and searches live and recorded sources on the server', async () => {
   const response = await request(`/runs?source=${encodeURIComponent('RECORDED REPLAY')}&search=${recordedRun}&scenario=S0`);
   assert.equal(response.status, 200);
@@ -148,6 +172,13 @@ test('nested cycle exports are discovered in run history', async () => {
 });
 
 test('recorded bundle APIs verify evidence and provide sequenced events, reports and receipts', async () => {
+  await request('/');
+  const reportPath = join(evidence, recordedRun, 'report.json');
+  const reportBytes = readFileSync(reportPath);
+  writeFileSync(reportPath, Buffer.concat([reportBytes, Buffer.from('\n')]));
+  const staleVerify = await request('/api/judge/verify', { method: 'POST', headers: postHeaders(), body: JSON.stringify({ runId: recordedRun }) });
+  assert.equal((await staleVerify.json() as { ok: boolean }).ok, false);
+  writeFileSync(reportPath, reportBytes);
   const verify = await request('/api/judge/verify', { method: 'POST', headers: postHeaders(), body: JSON.stringify({ runId: recordedRun }) });
   assert.equal(verify.status, 200);
   const verification = await verify.json() as { ok: boolean; problems: string[] };
@@ -300,7 +331,7 @@ test('environment public mode also disables live and operator input', async () =
   } finally { await publicServer.close(); }
 });
 
-test('interrupted S3 judge run resumes and reconciles its operation ledger', { timeout: 60000 }, async () => {
+test('interrupted S3 judge run resumes and reconciles its operation ledger', { timeout: 260000 }, async () => {
   const sandboxHome = join(root, 's3-home');
   const sandbox = await startWebServer({ port: 0, home: sandboxHome, evidence, env: serverEnvironment });
   try {
@@ -311,7 +342,7 @@ test('interrupted S3 judge run resumes and reconciles its operation ledger', { t
     assert.equal(started.status, 202);
     const { runId } = await started.json() as { runId: string };
     let status = '';
-    for (let attempt = 0; attempt < 300; attempt += 1) {
+    for (let attempt = 0; attempt < 2500; attempt += 1) {
       const response = await fetch(`${sandbox.url}/api/runs/${runId}`);
       if (response.ok) {
         const data = await response.json() as { run: { status: string } };

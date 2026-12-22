@@ -15,7 +15,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { DatabaseSync } from 'node:sqlite';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { confinePath } from '../sandbox/paths.ts';
 import { generateFixture } from '../reference/fixtures.ts';
 import { digestJson } from '../domain/canonical.ts';
@@ -33,7 +33,7 @@ const REFERENCE_CLOCK = '2025-02-01T12:00:00.000Z';
 const BODY_LIMIT = 4096;
 const TERMINAL = new Set(['passed', 'failed', 'blocked', 'unknown']);
 const CSS = `:root{color-scheme:light dark;--bg:#f5f6f4;--panel:#fff;--ink:#17211d;--muted:#53645c;--line:#cbd5ce;--accent:#175b45;--focus:#9b4c00;font:16px/1.55 system-ui,sans-serif} @media(prefers-color-scheme:dark){:root{--bg:#111713;--panel:#1c2520;--ink:#edf4ef;--muted:#b0c0b6;--line:#435249;--accent:#82d4ad;--focus:#ffd08b}}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);overflow-wrap:anywhere}a{color:var(--accent)}a:focus,button:focus,input:focus,select:focus{outline:3px solid var(--focus);outline-offset:2px}.skip{position:absolute;left:-10000px}.skip:focus{left:1rem;top:1rem;background:var(--panel);padding:.5rem;z-index:2}header,main,footer{max-width:72rem;margin:auto;padding:1rem}header{border-bottom:1px solid var(--line)}header nav{display:flex;gap:1rem;flex-wrap:wrap}main{min-height:70vh}.panel,article,details{background:var(--panel);border:1px solid var(--line);border-radius:.65rem;padding:1rem;margin:1rem 0}.source{font-weight:750;letter-spacing:.035em}.synthetic{font-size:.9rem;color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:1rem}.status{display:inline-block;border:2px solid currentColor;border-radius:.45rem;padding:.05rem .45rem;font-weight:700}.timeline{list-style:none;padding:0}.timeline li{border-left:3px solid var(--line);margin:.7rem 0;padding:.25rem .8rem}.timeline li:before{content:attr(data-marker) ' ';font-weight:800}label{display:block;margin:.75rem 0 .2rem}input,select,button{font:inherit;padding:.55rem;border:1px solid var(--line);border-radius:.35rem;background:var(--panel);color:var(--ink)}button{cursor:pointer;background:var(--accent);color:var(--panel);font-weight:700}button:disabled{opacity:.6;cursor:not-allowed}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);border:1px solid var(--line);padding:.8rem;border-radius:.35rem}table{border-collapse:collapse;width:100%}th,td{text-align:left;border:1px solid var(--line);padding:.4rem;overflow-wrap:anywhere}.error{border:2px solid #a22;padding:.5rem}.actions{display:flex;gap:.7rem;align-items:center;flex-wrap:wrap}.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}@media(max-width:40rem){header,main,footer{padding:.7rem}details{padding:.7rem}table{font-size:.88rem}}`;
-const JS = `document.addEventListener('DOMContentLoaded',()=>{const status=document.querySelector('[data-live-status]');const form=document.querySelector('[data-live-form]');if(form){const token=form.querySelector('[name=operatorToken]');const button=form.querySelector('button');const allowed=form.dataset.ready==='true';const update=()=>{button.disabled=!allowed||!token.value};token.addEventListener('input',update);update();form.addEventListener('submit',async event=>{event.preventDefault();button.disabled=true;try{const values=new FormData(form);const response=await fetch('/api/runs',{method:'POST',headers:{'content-type':'application/json','authorization':'Bearer '+values.get('operatorToken')},body:JSON.stringify({mode:'live',scenario:values.get('scenario'),seed:Number(values.get('seed')),rtoMs:Number(values.get('rtoMs')),rpoSeconds:Number(values.get('rpoSeconds'))})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Request failed');if(status)status.textContent='Run accepted; loading journal events…';await watch(data.runId)}catch(error){if(status)status.textContent=error.message}finally{update()}})}document.querySelectorAll('[data-action]').forEach(button=>button.addEventListener('click',async()=>{button.disabled=true;try{const response=await fetch(button.dataset.endpoint,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(JSON.parse(button.dataset.payload||'{}'))});const data=await response.json();if(!response.ok)throw new Error(data.error||'Request failed');if(button.dataset.action==='run'){if(status)status.textContent='Run accepted; loading journal events…';await watch(data.runId)}else if(status)status.textContent=JSON.stringify(data)}catch(error){if(status)status.textContent=error.message}finally{button.disabled=false}}));async function watch(id){for(let i=0;i<60;i++){const response=await fetch('/api/runs/'+encodeURIComponent(id));if(response.status===404){await new Promise(resolve=>setTimeout(resolve,100));continue}if(!response.ok){if(status)status.textContent='Run status unavailable';return}const data=await response.json();if(status)status.textContent='Run '+data.run.status+'; '+data.eventCount+' recorded events. Synthetic data.';if(['passed','failed','blocked','unknown'].includes(data.run.status)){location.href='/runs/'+encodeURIComponent(id);return}await new Promise(resolve=>setTimeout(resolve,1000))}}});`;
+const JS = `document.addEventListener('DOMContentLoaded',()=>{const status=document.querySelector('[data-live-status]');const form=document.querySelector('[data-live-form]');if(form){const token=form.querySelector('[name=operatorToken]');const button=form.querySelector('button');const allowed=form.dataset.ready==='true';const update=()=>{button.disabled=!allowed||!token.value};token.addEventListener('input',update);update();form.addEventListener('submit',async event=>{event.preventDefault();button.disabled=true;try{const values=new FormData(form);const response=await fetch('/api/runs',{method:'POST',headers:{'content-type':'application/json','authorization':'Bearer '+values.get('operatorToken')},body:JSON.stringify({mode:'live',scenario:values.get('scenario'),seed:Number(values.get('seed')),rtoMs:Number(values.get('rtoMs')),rpoSeconds:Number(values.get('rpoSeconds'))})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Request failed');if(status)status.textContent='Run accepted; loading journal events…';await watch(data.runId)}catch(error){if(status)status.textContent=error.message}finally{update()}})}document.querySelectorAll('[data-action]').forEach(button=>button.addEventListener('click',async()=>{button.disabled=true;try{const response=await fetch(button.dataset.endpoint,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(JSON.parse(button.dataset.payload||'{}'))});const data=await response.json();if(!response.ok)throw new Error(data.error||'Request failed');if(button.dataset.action==='run'){if(status)status.textContent='Run accepted; loading journal events…';await watch(data.runId)}else if(status)status.textContent=JSON.stringify(data)}catch(error){if(status)status.textContent=error.message}finally{button.disabled=false}}));async function watch(id){while(true){const response=await fetch('/api/runs/'+encodeURIComponent(id));if(response.status===404){if(status)status.textContent='Run accepted; waiting for journal events…';await new Promise(resolve=>setTimeout(resolve,500));continue}if(!response.ok)throw new Error('Run status unavailable ('+response.status+')');const data=await response.json();if(data.error){if(status)status.textContent=data.error;return}const state=data.run.status;if(status)status.textContent='Run '+state+'; '+data.eventCount+' recorded events. Synthetic data.';if(['passed','failed','blocked','unknown'].includes(state))return;await new Promise(resolve=>setTimeout(resolve,1000))}}});`;
 const TIMELINE_JS = `document.addEventListener('DOMContentLoaded',()=>{const list=document.querySelector('[data-run-events][data-run-id]');if(!list)return;const id=list.dataset.runId;let after=Number(list.dataset.after||0);const states={ 'run.created':['planned','□'],'run.resumed':['resumed','↻'],'run.finished':['terminal','■'],'run.failed':['failed','×'],'workflow.step.failed':['failed','×'],'workflow.step.retrying':['retry','↻'],'workflow.step.started':['active','●'],'workflow.step.finished':['checkpointed','⬡']};async function poll(){try{const response=await fetch('/api/runs/'+encodeURIComponent(id)+'/events?after='+after);if(!response.ok)return;const data=await response.json();for(const event of data.events){after=event.seq;const item=document.createElement('li');const active=states[event.kind];const verifying=event.kind==='workflow.step.started'&&event.data.nodeId==='verify';const result=verifying?['verifying','◇']:active||[event.kind,'◇'];item.dataset.state=result[0];item.dataset.marker=result[1];const label=document.createElement('strong');label.textContent=result[0];item.append(label,document.createTextNode(' · '+event.kind+' · '+(event.data.actor||event.data.nodeId||'workflow')+' · '+event.ts));list.append(item)}list.dataset.after=String(after)}catch{}}void poll();window.setInterval(()=>void poll(),1000)});`;
 const PREVIEW_JS = `document.addEventListener('DOMContentLoaded',()=>{const form=document.querySelector('[data-live-form]');const preview=document.querySelector('[data-preview]');if(!form||!preview)return;let timer;async function update(){const values=new FormData(form);try{const response=await fetch('/api/preview',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({scenario:values.get('scenario'),seed:Number(values.get('seed')),rtoMs:Number(values.get('rtoMs')),rpoSeconds:Number(values.get('rpoSeconds'))})});const data=await response.json();preview.textContent=response.ok?JSON.stringify(data,null,2):'Preview unavailable: '+data.error}catch{preview.textContent='Preview unavailable; server validation failed.'}}form.addEventListener('input',()=>{window.clearTimeout(timer);timer=window.setTimeout(()=>void update(),250)});form.addEventListener('change',()=>void update())});`;
 
@@ -180,11 +180,34 @@ function parseJsonFile(path: string): Record<string, unknown> | undefined {
 function safeRunFacts(home: string, runId: string): RunFacts | undefined {
   try { return getRunFacts(home, runId); } catch { return undefined; }
 }
+const bundleCache = new Map<string, { fingerprint: string; bundle: Bundle }>();
+function bundleFingerprint(root: string): string | undefined {
+  const entries: Array<[string, number, number]> = [];
+  const inspect = (path: string): boolean => {
+    try {
+      const stat = lstatSync(path);
+      entries.push([relative(root, path) || '.', stat.size, stat.mtimeMs]);
+      if (!stat.isSymbolicLink() && stat.isDirectory()) {
+        for (const name of readdirSync(path).sort()) if (!inspect(join(path, name))) return false;
+      }
+      return true;
+    } catch { return false; }
+  };
+  if (!inspect(root)) return undefined;
+  return JSON.stringify(entries);
+}
 function findBundles(root: string): Bundle[] {
   return findBundleDirectories(root).map((path) => {
+    const fingerprint = bundleFingerprint(path);
+    const cached = bundleCache.get(path);
+    if (fingerprint !== undefined && cached?.fingerprint === fingerprint) return cached.bundle;
     const manifest = parseJsonFile(join(path, 'manifest.json')) ?? {};
     const report = parseJsonFile(join(path, 'report.json')) as unknown as ReportDocument | undefined;
-    return { path, manifest, verify: verifyBundle(path), ...(report ? { report } : {}) };
+    const bundle = { path, manifest, verify: verifyBundle(path), ...(report ? { report } : {}) };
+    const latestFingerprint = bundleFingerprint(path);
+    if (fingerprint !== undefined && latestFingerprint === fingerprint) bundleCache.set(path, { fingerprint, bundle });
+    else bundleCache.delete(path);
+    return bundle;
   });
 }
 function findAllBundles(roots: string[]): Bundle[] {
@@ -484,7 +507,7 @@ async function interruptedRun(input: Parameters<typeof startRun>[0], home: strin
     stdio: ['pipe', 'ignore', 'ignore'],
   });
   const outcome = new Promise<NodeJS.Signals | null>((resolveChild, reject) => {
-    const timer = setTimeout(() => { timedOut = true; child.kill('SIGKILL'); }, 60_000);
+    const timer = setTimeout(() => { timedOut = true; child.kill('SIGKILL'); }, 240_000);
     child.once('error', (error) => { clearTimeout(timer); reject(error); });
     child.once('close', (_code, signal) => { clearTimeout(timer); resolveChild(signal); });
   });
@@ -558,6 +581,7 @@ export async function startWebServer(options: WebOptions = {}): Promise<WebServe
     const url = new URL(request.url ?? '/', `http://${request.headers.host ?? '127.0.0.1'}`);
     const pathname = decodeURIComponent(url.pathname);
     if (method !== 'GET' && method !== 'HEAD' && method !== 'POST') { response.setHeader('allow', 'GET, HEAD, POST'); errorJson(response, 405, 'Method not allowed'); return; }
+    if (pathname === '/healthz' && isReadRequest(request)) { sendJson(response, 200, { ok: true }); return; }
     if (pathname === '/style.css' && isReadRequest(request)) { response.writeHead(200, { 'content-type': 'text/css; charset=utf-8' }); response.end(REDESIGNED_CSS || CSS); return; }
     if (pathname === '/app.js' && isReadRequest(request)) { response.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' }); response.end(REDESIGNED_JS || JS); return; }
     if (pathname === '/timeline.js' && isReadRequest(request)) { response.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' }); response.end(REDESIGNED_TIMELINE_JS || TIMELINE_JS); return; }
@@ -625,7 +649,8 @@ export async function startWebServer(options: WebOptions = {}): Promise<WebServe
       if (typeof runId !== 'string' || !validRunId(runId)) { errorJson(response, 400, 'Valid runId is required'); return; }
       const bundle = findBundle(evidence, runId);
       if (!bundle) { errorJson(response, 404, 'Unknown evidence bundle'); return; }
-      sendJson(response, 200, { ok: bundle.verify.ok, verdict: bundle.verify.verdict, problems: bundle.verify.problems }); return;
+      const verification = verifyBundle(bundle.path);
+      sendJson(response, 200, { ok: verification.ok, verdict: verification.verdict, problems: verification.problems }); return;
     }
     if (pathname === '/api/judge/tamper') {
       const payload = asRecord(await readBody(request));
@@ -633,7 +658,7 @@ export async function startWebServer(options: WebOptions = {}): Promise<WebServe
         errorJson(response, 400, 'Valid runId is required'); return;
       }
       const bundle = findBundle(evidence, payload.runId);
-      if (!bundle || !bundle.verify.ok) { errorJson(response, 404, 'Verified evidence bundle required'); return; }
+      if (!bundle || !verifyBundle(bundle.path).ok) { errorJson(response, 404, 'Verified evidence bundle required'); return; }
       const temp = mkdtempSync(join(tmpdir(), 'rehearse-tamper-'));
       try {
         const copy = join(temp, 'bundle');
@@ -709,6 +734,10 @@ export async function startWebServer(options: WebOptions = {}): Promise<WebServe
   await new Promise<void>((resolveListen, reject) => {
     server.once('error', reject);
     server.listen(options.port ?? 3000, options.host ?? '127.0.0.1', () => { server.off('error', reject); resolveListen(); });
+  });
+  setImmediate(() => {
+    try { findAllBundles(evidence); }
+    catch (error) { console.warn('Evidence cache warm-up failed:', error instanceof Error ? error.message : 'unknown error'); }
   });
   const address = server.address();
   if (!address || typeof address === 'string') throw new Error('Unable to determine HTTP server address');

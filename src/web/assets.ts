@@ -93,16 +93,18 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch { button.setAttribute('aria-label', 'Copy unavailable'); }
   }));
   async function watch(id) {
-    await new Promise(resolve => setTimeout(resolve, 1000));
-    for (let i = 0; i < 60; i++) {
+    while (true) {
       const response = await fetch('/api/runs/' + encodeURIComponent(id));
-      if (response.status === 404) { await new Promise(resolve => setTimeout(resolve, 100)); continue; }
-      if (!response.ok) { if (status) status.textContent = 'Run status unavailable'; return; }
-      const data = await response.json();
-      if (status) status.textContent = 'Run ' + data.run.status + '; ' + data.eventCount + ' recorded events.';
-      if (['passed', 'failed', 'blocked', 'unknown'].includes(data.run.status)) {
-        location.href = '/runs/' + encodeURIComponent(id); return;
+      if (response.status === 404) {
+        if (status) status.textContent = 'Run accepted; waiting for journal events…';
+        await new Promise(resolve => setTimeout(resolve, 500)); continue;
       }
+      if (!response.ok) throw new Error('Run status unavailable (' + response.status + ')');
+      const data = await response.json();
+      if (data.error) { if (status) status.textContent = data.error; return; }
+      const state = data.run.status;
+      if (status) status.textContent = 'Run ' + state + '; ' + data.eventCount + ' recorded events. Synthetic data.';
+      if (['passed', 'failed', 'blocked', 'unknown'].includes(state)) return;
       await new Promise(resolve => setTimeout(resolve, 1000));
     }
   }
@@ -121,6 +123,7 @@ document.addEventListener('DOMContentLoaded', () => {
             rtoMs:Number(values.get('rtoMs')), rpoSeconds:Number(values.get('rpoSeconds')) }) });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || 'Request failed');
+        if (status) status.textContent = 'Run accepted; starting sandbox rehearsal…';
         await watch(data.runId);
       } catch (error) { if (status) status.textContent = error.message; } finally { update(); }
     });
@@ -132,7 +135,10 @@ document.addEventListener('DOMContentLoaded', () => {
         headers:{ 'content-type':'application/json' }, body:button.dataset.payload || '{}' });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Request failed');
-      if (button.dataset.action === 'run') await watch(data.runId);
+      if (button.dataset.action === 'run') {
+        if (status) status.textContent = 'Run accepted; starting sandbox rehearsal…';
+        await watch(data.runId);
+      }
       else if (status) {
         const groups = ['Manifest and receipt identity', 'Artifact paths, sizes and hashes', 'Spec and canonical data',
           'Timeline and checkpoints', 'Effects and verdict consistency'];
