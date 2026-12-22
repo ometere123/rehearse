@@ -29,7 +29,7 @@ const timeline = setInterval(() => {
   if (!existsSync(journalPath)) return;
   const journal = new DatabaseSync(journalPath, { readOnly: true });
   try {
-    const events = journal.prepare('SELECT seq, ts, kind, data FROM events WHERE run_id = ? AND seq > ? ORDER BY seq').all(runId, lastEvent) as { seq: number; ts: string; kind: string; data: string }[];
+    const events = journal.prepare('SELECT seq, ts, kind, data FROM events WHERE run_id = ? AND seq > ? ORDER BY seq').all(runId, lastEvent);
     for (const event of events) { lastEvent = event.seq; console.log(`[${event.ts}] ${event.kind} ${event.data}`); }
   } catch (error) {
     console.error(`Timeline stream failed: ${error instanceof Error ? error.message : 'unknown journal error'}`);
@@ -41,7 +41,8 @@ await new Promise((resolveWait, reject) => {
   const poll = setInterval(() => {
     if (!existsSync(marker)) return;
     clearTimeout(timeout); clearInterval(poll);
-    console.log(`\nRestore effect visible; killing child pid=${child.pid} runId=${runId}`);
+    const killedAt = new Date().toISOString();
+    console.log(`KILLED pid=${child.pid} at=${killedAt}`);
     child.kill('SIGKILL');
     child.once('close', (code, signal) => { clearInterval(timeline); console.log(`Child ended code=${code} signal=${signal}`); resolveWait(); });
   }, 25);
@@ -54,6 +55,7 @@ try {
 const resumed = spawn(process.execPath, ['src/cli.ts', 'resume', runId, '--home', home, '--mode', mode, '--json'], {
   cwd: resolve('.'), env: { ...env, REHEARSE_FAULT: undefined }, stdio: 'inherit',
 });
+console.log(`RESUMED pid=${resumed.pid} at=${new Date().toISOString()}`);
 const code = await new Promise((resolveExit, reject) => {
   resumed.once('error', reject);
   resumed.once('close', (status) => resolveExit(status ?? 1));
@@ -64,6 +66,22 @@ try {
   console.log(`\nOperation ledger for ${runId}:`, operations);
   const counts = ledger.prepare("SELECT tool, COUNT(*) AS committed FROM operations WHERE run_id = ? AND status = 'committed' AND tool IN ('restore_snapshot', 'order_flow') GROUP BY tool").all(runId);
   console.log('Committed restore/order counts:', counts);
+  const countByTool = new Map(counts.map((entry) => [entry.tool, Number(entry.committed)]));
+  if (Number(code) !== 0 || countByTool.get('restore_snapshot') !== 1 || countByTool.get('order_flow') !== 1) {
+    process.exitCode = Number(code) || 1;
+  }
 } finally { ledger.close(); }
+const bundle = join(home, 'bundle');
+const exported = await new Promise((resolveExit, reject) => {
+  const proc = spawn(process.execPath, ['src/cli.ts', 'export', runId, '--out', bundle, '--home', home], { cwd: resolve('.'), env, stdio: 'inherit' });
+  proc.once('error', reject);
+  proc.once('close', (status) => resolveExit(status ?? 1));
+});
+const verified = exported === 0 ? await new Promise((resolveExit, reject) => {
+  const proc = spawn(process.execPath, ['src/cli.ts', 'verify', bundle, '--run-id', runId], { cwd: resolve('.'), env, stdio: 'inherit' });
+  proc.once('error', reject);
+  proc.once('close', (status) => resolveExit(status ?? 1));
+}) : 1;
+console.log(`Evidence bundle: ${bundle}`);
+if (exported !== 0 || verified !== 0) process.exitCode = 1;
 console.log(`Run ${runId} resumed; journal stored at ${home}`);
-if (Number(code) !== 0) process.exitCode = Number(code);
